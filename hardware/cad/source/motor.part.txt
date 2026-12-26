@@ -1,0 +1,10 @@
+partdown 3
+part "1027 coin motor" {
+  color "#c9ccd1"
+  mass 0.9 g
+  bought
+  designation "1027 coin vibration motor, 3 V, with leads"
+  sketch plan on xy { outline = circle(d: 10 mm) }
+  coin = extrude(plan, 2.7 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

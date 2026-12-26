@@ -1,0 +1,25 @@
+partdown 3
+part "Button" {
+  use cover = part("cover.part")
+  material "PETG"
+  color "#d9822b"
+  made by print(walls: 3, infill: 100)
+  or made by print(process: "SLS"), material "PA12"
+
+  param proud = 0.8 mm in 0..2 mm "Height above the cover"
+  // Origin is on the inside of the cover.
+  let flange_d = cover.button_d + 2 mm
+  sketch flange_plan on xy(-1.2 mm) { outline = circle(d: flange_d) }
+  flange = extrude(flange_plan, 1 mm)
+  sketch cap_plan on flange.top { outline = circle(d: cover.button_d) }
+  cap = extrude(cap_plan, cover.skin + proud + 0.2 mm)
+  soft = chamfer(edges(cap.end, cap.sides), 0.6 mm)
+  // A shallow ring to find with a fingertip.
+  sketch ring_plan on cap.end { outline = circle(d: 6.4 mm) - circle(d: 4.8 mm) }
+  ring = cut(ring_plan, depth: 0.4 mm)
+  // This nub meets the switch.
+  sketch nub_plan on flange.bottom { outline = circle(d: 4 mm) }
+  nub = extrude(nub_plan, 0.4 mm)
+  frame axis_in = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame print_bed = place(cap.end, at: [0, 0])
+}

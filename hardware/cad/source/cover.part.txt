@@ -1,0 +1,59 @@
+partdown 3
+part "Cover" {
+  use back = part("back.part")
+  material "PETG"
+  color "#e9dfc9"
+  made by print(walls: 3, infill: 30)
+  or made by print(process: "SLS"), material "PA12"
+
+  param skin = 1.6 mm in 1.2..2.4 mm "Front thickness"
+  param button_d = 11 mm in 9..12 mm "Button diameter"
+  param pilot_d = 1.7 mm in 1.5..1.9 mm "Pilot hole for the M2 screws"
+
+  // Drawn with z = 0 on the seam, so one cover fits both back shells.
+  let top_z = 2.4 mm + skin
+  let edge = 1.8 mm
+
+  sketch lid_plan on xy { outline = rect(2 * back.ox, 2 * back.oy, corner: back.outer_r) }
+  lid = extrude(lid_plan, top_z)
+  // A crisp bevel that prints face down with no supports.
+  bevel = chamfer(edges(lid.top, lid.sides), edge)
+  sketch room_plan on lid.bottom { outline = rect(2 * back.hx, 2 * back.hy, corner: 2 mm) }
+  room = cut(room_plan, depth: 2.4 mm)
+
+  // The tongue sits in the step of the back shell's rim.
+  sketch tongue_plan on xy(0.5 mm) {
+    long_way = rect(2 * back.hx + 1.6 mm, 2 * back.hy - 9 mm) + rect(2 * back.hx - 9 mm, 2 * back.hy + 1.6 mm)
+    outline = long_way - rect(2 * back.hx, 2 * back.hy) - rect(back.plug_w + 2.6 mm, 4 mm, center: [back.board_x, -back.hy - 1.9 mm])
+  }
+  tongue = extrude(tongue_plan, 1.7 mm, down: true)
+
+  // Two hollow bosses take the screws that come through the back.
+  sketch boss_plan on xy(2.4 mm) { outline = repeat(circle(d: 4.2 mm), at: [[back.post_x, back.post_y0], [back.post_x, back.post_y1]]) }
+  bosses = extrude(boss_plan, 2.4 mm + back.split_z - back.post_top - 0.1 mm, down: true)
+  pilots = hole(bosses.end, at: [[back.post_x, -back.post_y0], [back.post_x, -back.post_y1]], d: pilot_d, depth: 8 mm)
+
+  // The button drops through here.
+  button_hole = hole(lid.top, at: [back.btn_x, back.btn_y], d: button_d + 0.6 mm)
+  sketch halo_plan on lid.top { outline = circle(d: button_d + 2.8 mm, center: [back.btn_x, back.btn_y]) - circle(d: button_d + 1.6 mm, center: [back.btn_x, back.btn_y]) }
+  halo = cut(halo_plan, depth: 0.4 mm)
+
+  // Seven holes sit right over the microphone. A foam ring seals the tube below them.
+  let mic = [back.board_x + back.board_w / 2 - 1.5 mm, back.board_y1 - 7.8 mm]
+  mic_holes = hole(lid.top, at: [mic, [mic[0] + 2 mm, mic[1]], [mic[0] - 2 mm, mic[1]], [mic[0] + 1 mm, mic[1] + 1.73 mm], [mic[0] - 1 mm, mic[1] + 1.73 mm], [mic[0] + 1 mm, mic[1] - 1.73 mm], [mic[0] - 1 mm, mic[1] - 1.73 mm]], d: 1.1 mm)
+  sketch mic_tube on xy(2.4 mm) { outline = circle(d: 8.4 mm, center: mic) - circle(d: 6 mm, center: mic) }
+  mic_ring = extrude(mic_tube, 0.6 mm, down: true)
+
+  // Two pads press the board down through 1 mm foam tape.
+  sketch pad_plan on xy(2.4 mm) { outline = rect(10 mm, 2 mm, center: [back.board_x - 1 mm, back.board_y1 - 2.4 mm]) }
+  pad = extrude(pad_plan, 0.4 mm, down: true)
+
+  // The name, two layers deep.
+  sketch name_plan on lid.top { outline = text("jar", height: 6 mm, font: bold, at: [17.5 mm, -17 mm], align: right) }
+  name = cut(name_plan, depth: 0.4 mm)
+
+  frame rim = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame button_axis = place(origin: [back.btn_x, back.btn_y, 2.4 mm], z: [0, 0, 1])
+  frame antenna_seat = place(origin: [10.85 mm, 0, 2.4 mm], z: [0, 0, -1])
+  frame print_bed = place(lid.top, at: [0, 0])
+}
