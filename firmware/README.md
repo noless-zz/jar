@@ -61,14 +61,15 @@ You'll need a few resistors (220 Ω, 330 Ω, 1 kΩ, 100 kΩ); they weren't in th
 2. Copy `firmware/src/config.example.h` to `firmware/src/config.h` and fill in
    your Wi-Fi, the PC's LAN IP, and the same token as the server.
 3. Format the microSD as FAT32 (32 GB max) and insert it in the Sense board.
-4. Open the `firmware` folder in PlatformIO → Upload → Monitor (115200 baud).
+4. No button wired yet? Add `#define BUTTON_PIN 0` to `config.h` to use the board's own BOOT button.
+5. Open the `firmware` folder in PlatformIO → Upload → Monitor (115200 baud).
 
 The first build downloads the ESP32 toolchain (a few minutes).
 
 ### Away from home (HTTPS)
 
 `SERVER_URL` can be the PC's `https://` address from `tools/enable-anywhere.ps1` (`-Status` shows it), with nothing
-after `.ts.net`. The pendant then uploads from any Wi-Fi it knows, home included. Fill in `WIFI_SSID_2` and
+after `.ts.net` (no `:8080`). The pendant then uploads from any Wi-Fi it knows, home included. Fill in `WIFI_SSID_2` and
 `WIFI_PASS_2` for a second network, such as a phone hotspot; it tries each for 20 seconds until one connects.
 
 It checks the site's certificate before it sends the token or a memo, so uploads wait until the clock is set from

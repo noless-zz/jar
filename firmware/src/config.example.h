@@ -9,8 +9,12 @@
 // #define WIFI_PASS_2   "your-hotspot-password"
 
 // The PC running the Jar server. At home: its LAN address, plain HTTP.
-// From anywhere: the https://….ts.net address that tools/enable-anywhere.ps1 shows (see firmware/README.md).
+// From anywhere: the https://….ts.net address that tools/enable-anywhere.ps1 shows, without :8080
+// (see firmware/README.md).
 #define SERVER_URL    "http://192.168.1.50:8080"
+
+// Optional: the board's own BOOT button, for a test with nothing wired. Without this line it's D1.
+// #define BUTTON_PIN    0
 
 #define DEVICE_ID     "jar-01"
 // Must match JAR_DEVICE_TOKEN on the server. Use a long random string.

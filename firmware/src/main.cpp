@@ -20,7 +20,10 @@
 
 // ---------- pins ----------
 // The built-in user LED shares GPIO21 with the SD chip-select, so status uses an external LED.
-static const int PIN_BUTTON   = D1;  // GPIO2  — button to GND, internal pull-up
+#ifndef BUTTON_PIN
+#define BUTTON_PIN D1                // GPIO2; config.h can choose another
+#endif
+static const int PIN_BUTTON   = BUTTON_PIN;  // button to GND, internal pull-up
 static const int PIN_MOTOR    = D3;  // GPIO4  — transistor driving the vibration motor
 static const int PIN_LED      = D4;  // GPIO5  — optional status LED (330 R to GND)
 static const int PIN_SD_CS    = 21;  // fixed on the Sense board
