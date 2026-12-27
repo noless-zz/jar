@@ -91,7 +91,11 @@ function Show-Status {
     try { Invoke-RestMethod "http://localhost:$port/v1/health" -TimeoutSec 3 | Out-Null; Write-Host "server  answers on port $port" -ForegroundColor Green }
     catch { Write-Host "server  not answering on port $port" -ForegroundColor Yellow }
     try { Invoke-RestMethod "http://localhost:11434/api/version" -TimeoutSec 3 | Out-Null; Write-Host "ollama  running" -ForegroundColor Green }
-    catch { Write-Host "ollama  not running (start the Ollama app)" -ForegroundColor Yellow }
+    catch {
+        # The supervisor opens Ollama when it's down (config.toml: [supervisor] start_ollama) and says how that goes.
+        $why = if ($procs["supervisor"] -and $s.ollama.problem) { $s.ollama.problem } else { "start the Ollama app" }
+        Write-Host ("ollama  not running ({0})" -f $why) -ForegroundColor Yellow
+    }
 
     $counts = @{}
     Get-ChildItem "data\memos\*\*.json" -ErrorAction SilentlyContinue | ForEach-Object {
