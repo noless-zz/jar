@@ -1,12 +1,13 @@
 // Jar — phase 1, step 1: bench capture
 // Hold the button to record a WAV to microSD; release to save.
-// When home Wi-Fi is up, queued memos upload to the server and are deleted
+// When Wi-Fi is up, queued memos upload to the server and are deleted
 // only after the server confirms the same SHA-256.
 //
 // Board: Seeed XIAO ESP32S3 Sense (onboard PDM mic + microSD on the expansion board)
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <NetworkClientSecure.h>
 #include <HTTPClient.h>
 #include <SD.h>
 #include <SPI.h>
@@ -32,13 +33,29 @@ static const uint32_t MAX_MEMO_MS        = 5UL * 60UL * 1000UL;
 static const uint32_t MIN_MEMO_MS        = 600;   // shorter presses are discarded
 static const int      GAIN               = 2;     // digital gain; raise if recordings are quiet
 static const uint32_t UPLOAD_INTERVAL_MS = 15000;
+static const uint32_t WIFI_TRY_MS        = 20000;  // then try the other network, if there is one
 static const char*    MEMO_DIR           = "/memos";
 
+// ---------- network ----------
+struct KnownWifi { const char* ssid; const char* pass; };
+static const KnownWifi NETWORKS[] = {
+  {WIFI_SSID, WIFI_PASS},
+#ifdef WIFI_SSID_2
+  {WIFI_SSID_2, WIFI_PASS_2},
+#endif
+};
+static const int NETWORK_COUNT = sizeof NETWORKS / sizeof NETWORKS[0];
+
+static const bool USE_TLS = strncmp(SERVER_URL, "https://", 8) == 0;
+// The Mozilla root certificates that ship with the ESP32 core.
+extern const uint8_t CA_BUNDLE_START[] asm("_binary_x509_crt_bundle_start");
+extern const uint8_t CA_BUNDLE_END[] asm("_binary_x509_crt_bundle_end");
+
 I2SClass i2s;
-volatile bool buttonPressed = false;  // set by ISR; also aborts an upload in progress
+// Set by the ISR, cleared when the recording is saved. While it is set, uploads stop and stay off the card.
+volatile bool buttonPressed = false;
+volatile uint32_t lastUploadAttempt = 0;
 uint32_t bootId = 0;
-bool ntpStarted = false;
-uint32_t lastUploadAttempt = 0;
 
 void IRAM_ATTR onButton() { buttonPressed = true; }
 
@@ -174,15 +191,14 @@ void recordMemo() {
   }
   while (digitalRead(PIN_BUTTON) == LOW) delay(10);  // held past the max length
   delay(30);
-  buttonPressed = false;
 }
 
 // ---------- upload ----------
-// Wraps the WAV file so an upload stops as soon as the button is pressed.
+// Wraps the WAV file so an upload stops as soon as the button is pressed (HTTPClient gives up on -1, but waits on 0).
 class AbortableFileStream : public Stream {
  public:
   explicit AbortableFileStream(File& f) : f_(f) {}
-  int available() override { return buttonPressed ? 0 : f_.available(); }
+  int available() override { return buttonPressed ? -1 : f_.available(); }
   int read() override { return buttonPressed ? -1 : f_.read(); }
   size_t readBytes(char* b, size_t n) override { return buttonPressed ? 0 : f_.read((uint8_t*)b, n); }
   int peek() override { return f_.peek(); }
@@ -200,11 +216,12 @@ String sha256File(const String& path) {
   mbedtls_sha256_starts(&ctx, 0);
   static uint8_t buf[2048];
   int n;
-  while ((n = f.read(buf, sizeof buf)) > 0) mbedtls_sha256_update(&ctx, buf, n);
+  while (!buttonPressed && (n = f.read(buf, sizeof buf)) > 0) mbedtls_sha256_update(&ctx, buf, n);
   f.close();
   uint8_t out[32];
   mbedtls_sha256_finish(&ctx, out);
   mbedtls_sha256_free(&ctx);
+  if (buttonPressed) return "";
   char hex[65];
   for (int i = 0; i < 32; i++) sprintf(hex + 2 * i, "%02x", out[i]);
   return String(hex);
@@ -230,8 +247,15 @@ bool uploadMemo(const String& id) {
   if (!f) return false;
   size_t size = f.size();
 
+  // Without a CA bundle the core would accept any certificate, and the token would go to whoever answers.
+  NetworkClient plain;
+  NetworkClientSecure tls;
+  if (USE_TLS) {
+    tls.setCACertBundle(CA_BUNDLE_START, CA_BUNDLE_END - CA_BUNDLE_START);
+    tls.setHandshakeTimeout(15);  // seconds
+  }
   HTTPClient http;
-  http.begin(String(SERVER_URL) + "/v1/memos");
+  http.begin(USE_TLS ? tls : plain, String(SERVER_URL) + "/v1/memos");
   http.setTimeout(15000);
   http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
   http.addHeader("Content-Type", "audio/wav");
@@ -249,13 +273,17 @@ bool uploadMemo(const String& id) {
   if (code == 200 || code == 201) {
     JsonDocument r;
     if (!deserializeJson(r, resp) && sha.equals(r["sha256"] | "")) {
+      while (buttonPressed) delay(20);  // a recording has the card to itself
       SD.remove(wavPath);
       SD.remove(jsonPath);
       Serial.printf("uploaded %s (%u bytes)\n", id.c_str(), (unsigned)size);
       return true;
     }
   }
-  Serial.printf("upload %s failed: %d %s\n", id.c_str(), code, resp.c_str());
+  if (code < 0) resp = HTTPClient::errorToString(code);
+  char tlsError[100] = "";
+  if (USE_TLS && code < 0 && tls.lastError(tlsError, sizeof tlsError) < 0) resp += String(", TLS: ") + tlsError;
+  Serial.printf("upload %s %s: %d %s\n", id.c_str(), buttonPressed ? "paused" : "failed", code, resp.c_str());
   return false;
 }
 
@@ -271,6 +299,35 @@ void uploadPending() {
   for (auto& id : ids) {
     if (buttonPressed || WiFi.status() != WL_CONNECTED) return;
     if (!uploadMemo(id)) return;  // stop on first failure; retry next interval
+  }
+}
+
+bool wifiUp() {
+  static int current = 0;
+  static uint32_t since = 0;
+  if (WiFi.status() == WL_CONNECTED) { since = millis(); return true; }
+  if (NETWORK_COUNT > 1 && millis() - since > WIFI_TRY_MS) {
+    since = millis();
+    current = (current + 1) % NETWORK_COUNT;
+    Serial.printf("trying Wi-Fi %s\n", NETWORKS[current].ssid);
+    WiFi.disconnect();
+    delay(100);
+    WiFi.begin(NETWORKS[current].ssid, NETWORKS[current].pass);
+  }
+  return false;
+}
+
+// Uploads run in their own task: a TLS handshake or a slow server can take seconds, and the button can't wait.
+void uploadTask(void*) {
+  bool ntpStarted = false;
+  for (;; delay(50)) {
+    if (buttonPressed || !wifiUp()) continue;
+    if (!ntpStarted) { configTime(0, 0, "pool.ntp.org", "time.google.com"); ntpStarted = true; }
+    if (USE_TLS && !clockValid()) continue;  // a certificate's dates can't be checked before the clock is set
+    if (lastUploadAttempt == 0 || millis() - lastUploadAttempt > UPLOAD_INTERVAL_MS) {
+      lastUploadAttempt = millis();
+      uploadPending();
+    }
   }
 }
 
@@ -301,23 +358,21 @@ void setup() {
   WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASS);  // non-blocking; recording works without Wi-Fi
 
-  Serial.printf("Jar ready, device %s\n", DEVICE_ID);
+  // Same core as loop(), one priority below it, so a recording always comes first.
+  vTaskPrioritySet(nullptr, 2);
+  if (xTaskCreatePinnedToCore(uploadTask, "upload", 16384, nullptr, 1, nullptr, ARDUINO_RUNNING_CORE) != pdPASS)
+    Serial.println("upload task failed to start — memos stay on the card");
+
+  Serial.printf("Jar ready, device %s, uploads to %s\n", DEVICE_ID, SERVER_URL);
   buzz(1, 30);
 }
 
 void loop() {
-  if (buttonPressed || digitalRead(PIN_BUTTON) == LOW) {
-    buttonPressed = false;
+  if (digitalRead(PIN_BUTTON) == LOW) buttonPressed = true;
+  if (buttonPressed) {
     delay(20);  // debounce
     if (digitalRead(PIN_BUTTON) == LOW) recordMemo();
-  }
-
-  if (WiFi.status() == WL_CONNECTED) {
-    if (!ntpStarted) { configTime(0, 0, "pool.ntp.org", "time.google.com"); ntpStarted = true; }
-    if (lastUploadAttempt == 0 || millis() - lastUploadAttempt > UPLOAD_INTERVAL_MS) {
-      lastUploadAttempt = millis();
-      uploadPending();
-    }
+    buttonPressed = false;
   }
   delay(5);
 }

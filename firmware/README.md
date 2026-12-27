@@ -65,6 +65,16 @@ You'll need a few resistors (220 Ω, 330 Ω, 1 kΩ, 100 kΩ); they weren't in th
 
 The first build downloads the ESP32 toolchain (a few minutes).
 
+### Away from home (HTTPS)
+
+`SERVER_URL` can be the PC's `https://` address from `tools/enable-anywhere.ps1` (`-Status` shows it), with nothing
+after `.ts.net`. The pendant then uploads from any Wi-Fi it knows, home included. Fill in `WIFI_SSID_2` and
+`WIFI_PASS_2` for a second network, such as a phone hotspot; it tries each for 20 seconds until one connects.
+
+It checks the site's certificate before it sends the token or a memo, so uploads wait until the clock is set from
+the internet, a few seconds after Wi-Fi connects. Use `https://` with a second network: over plain `http://` the
+token goes unencrypted to whatever has the PC's home address there.
+
 ## Feedback
 
 | You feel | Meaning |
@@ -85,7 +95,7 @@ The first build downloads the ESP32 toolchain (a few minutes).
 
 ## Known limits of step 1
 
-- Plain HTTP on the LAN with a bearer token; HTTPS comes later.
+- An `http://` address sends the token and memos unencrypted, so keep it to your home network.
 - No deep sleep yet; power tuning is step 4 (wearable build).
 - Clock comes from NTP. Memos recorded before the first sync get their time
   back-dated at upload (same boot) or the server's receive time.
