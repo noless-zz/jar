@@ -139,7 +139,11 @@ async function refreshStatus() {
     else if (w.ollama_waiting) pill("p-worker", "warn", "worker: waiting for Ollama");
     else pill("p-worker", "good", `worker: ${w.doing} · ${w.whisper}`);
     if (w && w.ollama_waiting && w.ollama_problem) $("p-worker").title = w.ollama_problem;
-    showOllamaProblem(w && w.ollama_waiting ? w.ollama_problem : "");
+    // What the supervisor is doing about it (it opens Ollama when it's down), if it is running.
+    const so = s.supervisor && s.supervisor.age_seconds <= 60 && s.supervisor.ollama;
+    const fixing = !s.ollama.up && so && so.problem || "";
+    showOllamaProblem(w && w.ollama_waiting ? fixing || w.ollama_problem : "");
+    $("p-ollama").title = fixing;
     pill("p-ollama", s.ollama.up ? "good" : "bad",
          s.ollama.up ? `ollama${s.ollama.loaded.length ? ": " + s.ollama.loaded.join(", ") + " loaded" : " (idle)"}` : "ollama: down");
     const sup = s.supervisor;

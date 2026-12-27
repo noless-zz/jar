@@ -2,7 +2,7 @@
   Start Jar automatically when you log in to Windows (Task Scheduler, runs hidden).
     .\install-autostart.ps1          add the task
     .\install-autostart.ps1 -Remove  remove it
-  Ollama's own app already starts at login, so it isn't handled here.
+  Ollama's own app also starts at login, so it isn't handled here; if it's down later, Jar opens it.
 #>
 param([switch]$Remove)
 $ErrorActionPreference = "Stop"

@@ -15,6 +15,7 @@
   (checked over the real internet path: public DNS + a request that must arrive through the Funnel;
   a fix that doesn't help is retried every 30 minutes, with a diagnosis and Tailscale's own words in supervisor.json;
   after re-announcing it waits for public DNS before judging the /v1 mapping).
+- Opens Ollama when it's down (server/ollama_watch.py), so memos don't wait for someone to do it.
 
 config.toml (all optional):
     [supervisor]
@@ -22,6 +23,7 @@ config.toml (all optional):
     github_pull = true       # pull from GitHub when this folder is a git clone
     pull_minutes = 10
     repo = "noless-zz/jar"   # where the zip updates come from
+    start_ollama = true      # open Ollama when it's down
 """
 
 from __future__ import annotations
@@ -401,6 +403,9 @@ class Supervisor:
         self.started = time.time()
         from .anywhere import AnywhereWatch
         self.anywhere = AnywhereWatch(self.data, int(port))
+        from .ollama_watch import DEFAULT_URL, OllamaWatch
+        self.ollama = OllamaWatch(lambda: (bool(self.opt("start_ollama", True)),
+                                           str(self.cfg.get("llm", {}).get("ollama_url", DEFAULT_URL))))
         import threading
         self._writing = threading.Event()
         self._done_cmd = 0.0
@@ -516,7 +521,8 @@ class Supervisor:
               "last_command": self.last_command,
               "auto_restart": bool(self.opt("auto_restart", True)),
               "github_pull": bool(self.opt("github_pull", True)),
-              "restarts": self.restarts, "last_reason": self.last_reason, "anywhere": self.anywhere.status}
+              "restarts": self.restarts, "last_reason": self.last_reason, "anywhere": self.anywhere.status,
+              "ollama": self.ollama.status}
         hb["children"] = {c.name: c.proc.pid for c in (self.server, self.worker) if c.proc is not None}
         data = json.dumps(hb)
         if self._writing.is_set():
@@ -564,12 +570,13 @@ class Supervisor:
             log.info("supervisor stopped")
 
     def tick(self, sig: dict) -> dict:
-        """One round: keep children alive, take orders, pull, restart on changes, heartbeat."""
+        """One round: keep children alive, take orders, watch the Funnel and Ollama, pull, restart on changes, heartbeat."""
         self.keep_alive(self.server)
         self.keep_alive(self.worker)
 
         self.take_command()
         self.anywhere.maybe_check()
+        self.ollama.maybe_check()
         if self.opt("github_pull", True):
             every = max(2, int(self.opt("pull_minutes", 10))) * 60
             if time.time() - self.checked_at > every:

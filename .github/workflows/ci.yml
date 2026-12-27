@@ -19,6 +19,17 @@ jobs:
       - name: Server and worker tests
         run: python -m unittest discover -s tests -t . -v
 
+  # Jar runs on Windows; this part talks to Windows itself (processes, the registry, start-jar.ps1).
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Ollama watch
+        run: python -m unittest tests.test_ollama_watch -v
+
   android:
     runs-on: ubuntu-24.04
     defaults:
