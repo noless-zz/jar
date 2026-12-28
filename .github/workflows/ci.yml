@@ -34,11 +34,11 @@ jobs:
 
   # Every version of the pendant still builds (firmware/platformio.ini). config.h is the example: no real settings here.
   # On Windows, where it is built for real: its short paths and backslashes have broken this before.
+  # In PowerShell, the default: the ESP32 tools refuse to install from Git Bash.
   firmware:
     runs-on: windows-latest
     defaults:
       run:
-        shell: bash
         working-directory: firmware
     steps:
       - uses: actions/checkout@v7

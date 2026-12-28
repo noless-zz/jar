@@ -64,7 +64,7 @@ You'll need a few resistors (220 Ω, 330 Ω, 1 kΩ, 100 kΩ); they weren't in th
 4. Open the `firmware` folder in VS Code, click the PlatformIO icon, and under **Project Tasks** open your target →
    **Upload and Monitor**.
 
-From a terminal in the `firmware` folder: `pio run -e slim -t upload -t monitor`.
+From a terminal in the `firmware` folder (on Windows PowerShell, not Git Bash): `pio run -e slim -t upload -t monitor`.
 The first build downloads the ESP32 toolchain (a few minutes).
 
 ### Targets
