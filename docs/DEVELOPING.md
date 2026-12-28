@@ -7,6 +7,7 @@
 | `server/dashboard.py`, `dashboard.html` | local web dashboard (PC + admin phone via login link) |
 | `server/pairing.py` | LAN/Tailscale/Funnel address discovery, `jar://pair` links, QR |
 | `server/supervise.py` | supervisor: runs server + worker, restarts on code/config change, pulls GitHub (git ff, or zip when no clone), phone commands, watchdog takeover |
+| `server/ollama_watch.py` | the supervisor's Ollama watch: opens the app when the port refuses, with back-off; never doubles or closes it |
 | `worker/__main__.py` | memo loop: Whisper → agent → tools; heartbeat; runs AI test when `data/eval/run` exists |
 | `worker/agent.py` | prompts (SYSTEM for admin, GUEST for family), tool loop, think/no-think retry, num_ctx |
 | `worker/tools.py` | tools: add_task, update_task, find_tasks, note_on_task, draft_whatsapp, draft_join_instructions, draft_email (+ send task), create_event, save_note, lesson idea, search_notes |
@@ -57,6 +58,8 @@
 - Device id goes in an HTTP header: ASCII only (`ServerList.cleanDeviceId`).
 - WorkManager APPEND waits behind retry back-off: "Upload now" uses REPLACE (`UploadWorker.now`).
 - Supervisor heartbeat is written from a thread; commands carry `at` so a file that can't be deleted runs once.
+- Whatever the supervisor starts dies with it (`taskkill /T`), unless it goes through `cmd /c start`, which exits and
+  leaves an orphan. Ollama is opened that way, so stopping Jar doesn't close it.
 - Funnel exposes only `/v1`; non-`/v1` requests with `Tailscale-Funnel-Request` get 404. Wrong tokens are
   throttled per real client IP (last X-Forwarded-For entry).
 

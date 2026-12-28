@@ -67,6 +67,8 @@ auto_restart = true
 # (fast-forward only; local edits are never overwritten).
 github_pull = true
 pull_minutes = 10
+# Open Ollama when it's down, so memos don't wait for it. false = leave it closed, e.g. to keep the GPU for games.
+start_ollama = true
 
 # ---- Calendar + email (docs/CONNECT.md). Jar creates events for you and email DRAFTS;
 # you press Send yourself. An account that isn't connected falls back to local files.

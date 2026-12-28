@@ -73,7 +73,7 @@ debug configurations for the worker, server and tests (stop the background Jar f
 Every memo with its transcript, what was filed, errors, a play button, and *Redo all* /
 *Re-file* to send it through the worker again. Only this PC can open it; the phone/pendant
 can still upload.
-Ollama must be running (its app starts with Windows).
+Ollama must be running. Its app starts with Windows, and Jar opens it again if it's down (see below).
 
 ### Why a loop, not a scheduled job
 
@@ -100,7 +100,8 @@ Jar never sends email and never invites anyone.
 
 Every memo is also logged in `Memos\<date>.md` (transcript + what was done), and its
 `.json` gets `transcript`, `actions`, timings and `status` (`received → transcribed → done`).
-If Ollama is down, memos wait as `transcribed` and finish when it's back.
+If Ollama is down, memos wait as `transcribed` and finish when it's back. Jar opens Ollama by itself, within a minute
+or so of finding it down. To keep Ollama closed, set `start_ollama = false` under `[supervisor]` in `config.toml`.
 
 `notes\` is an Obsidian-compatible vault. To use another folder (OneDrive, an existing
 vault), change `[notes] dir` in `config.toml`.
@@ -113,6 +114,7 @@ vault), change `[notes] dir` in `config.toml`.
 | `transcribe.vocabulary` | names, places | Words Whisper should spell right |
 | `llm.model` | `qwen3.5:9b` | Any Ollama model with tool calling; `qwen3.8:27b` is smarter but slower |
 | `notes.dir` | `notes` | Where files are written |
+| `supervisor.start_ollama` | `true` | Open Ollama when it's down (only when `llm.ollama_url` is this PC) |
 
 ## Files
 
