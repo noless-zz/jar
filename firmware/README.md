@@ -83,8 +83,55 @@ token goes unencrypted to whatever has the PC's home address there.
 | 1 short buzz at power-up | Ready |
 | 1 short buzz when pressed | Recording started |
 | 2 short buzzes on release | Memo saved |
-| 1 long buzz on release | Under 0.6 s, discarded |
-| 3 long buzzes | Error (SD or mic); see serial monitor |
+| 1 long buzz after release | Under 0.6 s, discarded |
+| 3 long buzzes | Error (SD, mic, or nothing could be read aloud); see serial monitor |
+| 4 quick buzzes | Something new needs you |
+
+## Alerts and the speaker
+
+Every 20 seconds the pendant asks the server whether something new needs you. If so it gives 4 quick buzzes, once, and
+a chime if it has a speaker. It says nothing aloud until you ask. This works with the motor alone.
+
+**What alerts you:** a task of yours whose time has come, a child's request waiting for your OK, a task someone wants to
+hand over to you, a question waiting for your answer, a memo that failed, and (for the admin) Ollama being down for
+over 5 minutes while memos wait. From 22:00 to 07:00 only tasks with a time alert; the rest waits for the morning.
+`[pendant]` in `config.toml` changes all of this (see `config.example.toml`).
+
+**With a speaker:** wire a MAX98357 board (Vin to BAT+, GND to GND, BCLK to D0, LRC to D2, DIN to D5, SD to D7) and an
+8 ohm speaker, then add `#define HAS_SPEAKER` to `config.h`. It chimes at power-up, so you can check the wiring at once.
+`#define VOLUME 60` sets the volume in percent.
+
+| You do | It |
+|---|---|
+| Hold | records a memo, as always |
+| 2 taps | reads aloud what needs you |
+| 3 taps | reads aloud today's and overdue tasks (not the calendar) |
+| Any press while it speaks | stops it; keep holding to record |
+| Say "תקריא לי את ההתראות" or "read me my alerts" in a memo | reads aloud what needs you |
+| Say "מה יש לי היום" or "what's on today" in a memo | reads aloud today's and overdue tasks |
+
+The memo has to be only that sentence. If you said it into the phone, the pendant you're wearing answers. It speaks once
+the PC has transcribed the memo.
+
+**The voice** is Windows' own, on the PC, so nothing is sent to a cloud service. For Hebrew, add the Hebrew voice once:
+Settings > Time & language > Speech > Add voices. Then check it from the `jar` folder:
+
+```
+.venv\Scripts\python.exe -m worker.speech
+```
+
+It lists the PC's voices and writes a sentence to `data/voice-test.wav`. Until there's a voice, a readout ends in 3 long
+buzzes, and the reason is in the serial monitor and the server's log.
+
+Asking every 20 seconds uses some battery; how much hasn't been measured. `#define ALERT_POLL_S 60` asks less often and
+`0` turns alerts and voice requests off (taps still work).
+
+Checks, on the real board:
+
+- [ ] A chime at power-up, and 2 and 3 taps each read the right thing
+- [ ] A press stops the voice; a hold right after it records normally, without the voice in the recording
+- [ ] A task due in a minute buzzes within about 20 seconds of its time, once
+- [ ] A memo recorded during an alert or a poll is complete
 
 ## Step-1 exit test (from the spec)
 

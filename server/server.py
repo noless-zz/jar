@@ -19,10 +19,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Body, FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
-from worker import effort, memo_items
+from worker import effort, memo_items, speech
 from worker.family import Family, Person
+from worker.pendant import READOUTS, PendantConfig, Pendants
 from worker.points import PointsConfig, PointsStore
 from worker.shopping import ShoppingError, ShoppingStore
 from worker.taskstore import TaskError, TaskStore
@@ -154,6 +155,45 @@ def auth_check(request: Request, authorization: str | None = Header(None), x_dev
     return {"ok": True, "person": p.public()}
 
 
+# ---------------------------------------------------------------- the pendant's alerts and readouts (worker/pendant.py)
+
+def _device(name: str) -> str:
+    # e.g. a Hebrew name typed in the app: keep the safe part rather than refuse the device
+    return name if DEVICE_RE.match(name) else re.sub(r"[^A-Za-z0-9_-]", "", name)[:32] or "phone"
+
+
+def _pendants() -> Pendants:
+    return Pendants(DATA_ROOT, FAMILY, TASKS, PendantConfig.from_raw(_raw.get("pendant")))
+
+
+@app.post("/v1/pendant/poll")
+def pendant_poll(request: Request, body: dict = Body({}), authorization: str | None = Header(None),
+                 x_device_id: str = Header("")):
+    """Does something new need this pendant's wearer? "ack" is the last alert it signalled."""
+    p = check_auth(authorization, request, x_device_id)
+    ack = body.get("ack")
+    return _pendants().poll(p, _device(x_device_id), ack if isinstance(ack, int) else 0, body.get("speaker") is True)
+
+
+@app.get("/v1/pendant/speech")
+def pendant_speech(request: Request, what: str = "attention", job: int = 0, authorization: str | None = Header(None),
+                   x_device_id: str = Header("")):
+    """What needs them, or today's tasks, read aloud: a 16 kHz mono WAV."""
+    p = check_auth(authorization, request, x_device_id)
+    if what not in READOUTS:
+        raise HTTPException(400, "what must be one of " + ", ".join(READOUTS))
+    pendants, device = _pendants(), _device(x_device_id)
+    pendants.fetched(p, device, job)
+    text, items = pendants.text(p, what)
+    try:
+        wav = speech.speak(text, pendants.cfg.language, pendants.cfg.voice)
+    except speech.SpeechError as e:
+        log.warning("readout for %s: %s", p.id, e)
+        raise HTTPException(503, str(e)) from None
+    pendants.heard(p, device, items)
+    return Response(wav, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
 @app.get("/v1/time")
 def server_time():
     return {"epoch": int(time.time())}
@@ -172,9 +212,7 @@ async def upload_memo(
     person = check_auth(authorization, request, x_device_id)
     if not ID_RE.match(x_memo_id):
         raise HTTPException(400, "bad memo id")
-    if not DEVICE_RE.match(x_device_id):
-        # e.g. a Hebrew name typed in the app: keep the safe part rather than refuse the memo
-        x_device_id = re.sub(r"[^A-Za-z0-9_-]", "", x_device_id)[:32] or "phone"
+    x_device_id = _device(x_device_id)
     expected = x_sha256.lower()
 
     # Idempotent: a retry of a memo we already stored is acknowledged again.

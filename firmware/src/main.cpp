@@ -2,6 +2,8 @@
 // Hold the button to record a WAV to microSD; release to save.
 // When Wi-Fi is up, queued memos upload to the server and are deleted
 // only after the server confirms the same SHA-256.
+// It also asks the server every few seconds whether something needs you: then it buzzes (and chimes, with a
+// speaker). With a speaker, two taps read what needs you aloud and three taps read today's tasks.
 //
 // Board: Seeed XIAO ESP32S3 Sense (onboard PDM mic + microSD on the expansion board)
 
@@ -17,6 +19,7 @@
 #include <time.h>
 #include <vector>
 #include "config.h"
+#include "speaker.h"
 
 // ---------- pins ----------
 // The built-in user LED shares GPIO21 with the SD chip-select, so status uses an external LED.
@@ -38,6 +41,23 @@ static const int      GAIN               = 2;     // digital gain; raise if reco
 static const uint32_t UPLOAD_INTERVAL_MS = 15000;
 static const uint32_t WIFI_TRY_MS        = 20000;  // then try the other network, if there is one
 static const char*    MEMO_DIR           = "/memos";
+static const uint32_t DEBOUNCE_MS        = 40;
+static const uint32_t TAP_GAP_MS         = 400;    // a tap this soon after the last one belongs to it
+
+// ---------- speaker and alerts ----------
+#ifdef HAS_SPEAKER
+static const bool SPEAKER = true;
+#else
+static const bool SPEAKER = false;
+#endif
+#ifndef ALERT_POLL_S
+#define ALERT_POLL_S 20
+#endif
+static const uint32_t ALERT_POLL_MS      = ALERT_POLL_S * 1000UL;  // 0 = never ask
+static const uint32_t ANSWER_POLL_MS     = 4000;    // right after a memo, which may have asked for a readout…
+static const uint32_t ANSWER_WAIT_MS     = 60000;   // …for this long
+static const uint32_t OLD_SERVER_POLL_MS = 600000;  // the server doesn't know about alerts yet
+static const uint32_t MAX_SPEECH_BYTES   = 4UL * 1024 * 1024;  // two minutes, in PSRAM
 
 // ---------- network ----------
 struct KnownWifi { const char* ssid; const char* pass; };
@@ -57,10 +77,26 @@ extern const uint8_t CA_BUNDLE_END[] asm("_binary_x509_crt_bundle_end");
 I2SClass i2s;
 // Set by the ISR, cleared when the recording is saved. While it is set, uploads stop and stay off the card.
 volatile bool buttonPressed = false;
+volatile uint32_t presses = 0, lastEdge = 0;  // counted by the ISR, so quick taps aren't lost while the card is busy
 volatile uint32_t lastUploadAttempt = 0;
+uint32_t lastUploaded = 0;
 uint32_t bootId = 0;
 
-void IRAM_ATTR onButton() { buttonPressed = true; }
+Speaker speaker;
+enum Readout : uint8_t { READ_NOTHING, READ_ATTENTION, READ_TODAY };
+volatile uint8_t readRequest = READ_NOTHING;  // from the button; the upload task does it
+volatile bool speaking = false;               // from asking the server for the sound until it ends…
+volatile bool stopSpeaking = false;           // …unless the button is pressed
+
+// A press is a falling edge after a quiet moment; the bounces around a press or a release aren't quiet.
+void IRAM_ATTR onButton() {
+  uint32_t now = millis();
+  bool quiet = now - lastEdge > DEBOUNCE_MS;
+  lastEdge = now;
+  if (digitalRead(PIN_BUTTON) == HIGH) return;
+  buttonPressed = true;
+  if (quiet) presses = presses + 1;
+}
 
 // ---------- feedback ----------
 void buzz(int pulses, int onMs = 60, int offMs = 80) {
@@ -148,11 +184,12 @@ void recoverPartials() {
 }
 
 // ---------- recording ----------
-void recordMemo() {
+// False if the button was let go too soon to be a memo.
+bool recordMemo() {
   String id = newMemoId();
   String part = memoPath(id, ".wav.part");
   File f = SD.open(part, FILE_WRITE);
-  if (!f) { Serial.println("SD open failed"); buzz(3, 200, 150); return; }
+  if (!f) { Serial.println("SD open failed"); buzz(3, 200, 150); return true; }
   writeWavHeader(f, 0);
 
   static int16_t buf[512];  // 32 ms per chunk
@@ -184,8 +221,9 @@ void recordMemo() {
   if (writeError) Serial.println("SD write failed — keeping what was recorded");
   if (durationMs < MIN_MEMO_MS) {
     SD.remove(part);
-    buzz(1, 250);  // one long buzz: too short, discarded
-  } else if (writeSidecar(id, startMs, startEpoch, durationMs) && SD.rename(part, memoPath(id, ".wav"))) {
+    return false;
+  }
+  if (writeSidecar(id, startMs, startEpoch, durationMs) && SD.rename(part, memoPath(id, ".wav"))) {
     Serial.printf("saved memo %s, %lu ms\n", id.c_str(), (unsigned long)durationMs);
     buzz(2);       // two short: saved
     lastUploadAttempt = 0;  // try to upload right away
@@ -194,7 +232,57 @@ void recordMemo() {
   }
   while (digitalRead(PIN_BUTTON) == LOW) delay(10);  // held past the max length
   delay(30);
+  return true;
 }
+
+// Hold = a memo. Taps: one is discarded (or stops the speaker), two read what needs you, three read today.
+void handlePress() {
+  const uint32_t first = presses;  // the ISR has counted this press already
+  const bool stopping = speaking;
+  stopSpeaking = true;
+  if (recordMemo()) return;
+  while (SPEAKER && (digitalRead(PIN_BUTTON) == LOW || millis() - lastEdge < TAP_GAP_MS)) {
+    if (digitalRead(PIN_BUTTON) == LOW && recordMemo()) return;  // taps, then a memo
+    delay(2);
+  }
+  uint32_t taps = presses - first + 1;
+  if (!SPEAKER || taps < 2) {
+    if (!stopping) buzz(1, 250);  // one long buzz: too short, discarded
+  } else if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("no Wi-Fi: nothing to read aloud");
+    buzz(3, 200, 150);
+  } else {
+    readRequest = taps == 2 ? READ_ATTENTION : READ_TODAY;
+  }
+}
+
+// ---------- talking to the server ----------
+// One request, with the token and the device's name on it.
+struct JarRequest {
+  // Without a CA bundle the core would accept any certificate, and the token would go to whoever answers.
+  NetworkClient plain;
+  NetworkClientSecure tls;
+  HTTPClient http;  // last, so it goes first
+
+  explicit JarRequest(const String& path, uint16_t timeoutMs = 15000) {
+    if (USE_TLS) {
+      tls.setCACertBundle(CA_BUNDLE_START, CA_BUNDLE_END - CA_BUNDLE_START);
+      tls.setHandshakeTimeout(15);  // seconds
+    }
+    http.begin(USE_TLS ? tls : plain, String(SERVER_URL) + path);
+    http.setTimeout(timeoutMs);
+    http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
+    http.addHeader("X-Device-Id", DEVICE_ID);
+  }
+
+  String error(int code) {
+    if (code >= 0) return http.getString();
+    String why = HTTPClient::errorToString(code);
+    char tlsError[100] = "";
+    if (USE_TLS && tls.lastError(tlsError, sizeof tlsError) < 0) why += String(", TLS: ") + tlsError;
+    return why;
+  }
+};
 
 // ---------- upload ----------
 // Wraps the WAV file so an upload stops as soon as the button is pressed (HTTPClient gives up on -1, but waits on 0).
@@ -250,26 +338,16 @@ bool uploadMemo(const String& id) {
   if (!f) return false;
   size_t size = f.size();
 
-  // Without a CA bundle the core would accept any certificate, and the token would go to whoever answers.
-  NetworkClient plain;
-  NetworkClientSecure tls;
-  if (USE_TLS) {
-    tls.setCACertBundle(CA_BUNDLE_START, CA_BUNDLE_END - CA_BUNDLE_START);
-    tls.setHandshakeTimeout(15);  // seconds
-  }
-  HTTPClient http;
-  http.begin(USE_TLS ? tls : plain, String(SERVER_URL) + "/v1/memos");
-  http.setTimeout(15000);
-  http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
+  JarRequest req("/v1/memos");
+  HTTPClient& http = req.http;
   http.addHeader("Content-Type", "audio/wav");
   http.addHeader("X-Memo-Id", id);
-  http.addHeader("X-Device-Id", DEVICE_ID);
   http.addHeader("X-Recorded-At", recordedAt);
   http.addHeader("X-Duration-Ms", String(meta["duration_ms"].as<uint32_t>()));
   http.addHeader("X-Sha256", sha);
   AbortableFileStream body(f);
   int code = http.sendRequest("POST", &body, size);
-  String resp = code > 0 ? http.getString() : "";
+  String resp = req.error(code);
   http.end();
   f.close();
 
@@ -280,12 +358,10 @@ bool uploadMemo(const String& id) {
       SD.remove(wavPath);
       SD.remove(jsonPath);
       Serial.printf("uploaded %s (%u bytes)\n", id.c_str(), (unsigned)size);
+      lastUploaded = millis();
       return true;
     }
   }
-  if (code < 0) resp = HTTPClient::errorToString(code);
-  char tlsError[100] = "";
-  if (USE_TLS && code < 0 && tls.lastError(tlsError, sizeof tlsError) < 0) resp += String(", TLS: ") + tlsError;
   Serial.printf("upload %s %s: %d %s\n", id.c_str(), buttonPressed ? "paused" : "failed", code, resp.c_str());
   return false;
 }
@@ -303,6 +379,71 @@ void uploadPending() {
     if (buttonPressed || WiFi.status() != WL_CONNECTED) return;
     if (!uploadMemo(id)) return;  // stop on first failure; retry next interval
   }
+}
+
+// ---------- alerts and readouts ----------
+// Downloads the server's reading (a 16 kHz mono WAV) and plays it. Any press stops it.
+bool readAloud(const char* what, uint32_t job) {
+  JarRequest req(String("/v1/pendant/speech?what=") + what + "&job=" + job, 45000);  // the PC makes the voice first
+  int code = req.http.GET();
+  if (code != 200) {
+    Serial.printf("readout failed: %d %s\n", code, req.error(code).c_str());
+    return false;
+  }
+  int size = req.http.getSize();
+  uint8_t* wav = size > 44 && (uint32_t)size <= MAX_SPEECH_BYTES ? (uint8_t*)ps_malloc(size) : nullptr;
+  if (!wav) { Serial.printf("readout failed: no room for %d bytes\n", size); return false; }
+  NetworkClient* in = req.http.getStreamPtr();
+  int got = 0;
+  for (uint32_t last = millis(); got < size && !stopSpeaking && millis() - last < 10000;) {
+    int n = in->available() > 0 ? in->read(wav + got, size - got) : 0;
+    if (n > 0) { got += n; last = millis(); } else delay(5);
+  }
+  req.http.end();
+  uint32_t rate = wav[24] | wav[25] << 8 | wav[26] << 16 | wav[27] << 24;
+  bool ok = stopSpeaking || (got == size && !memcmp(wav, "RIFF", 4) && wav[22] == 1 && wav[34] == 16 && rate);
+  if (ok && !stopSpeaking) {
+    Serial.printf("reading %s aloud, %d s\n", what, (int)((size - 44) / 2 / rate));
+    speaker.play((const int16_t*)(wav + 44), (size - 44) / 2, rate, stopSpeaking);
+  }
+  if (!ok) Serial.printf("readout failed: got %d of %d bytes\n", got, size);
+  free(wav);
+  return ok;
+}
+
+void speak(const char* what, uint32_t job = 0) {
+  stopSpeaking = false;
+  speaking = true;
+  if (!readAloud(what, job)) buzz(3, 200, 150);
+  speaking = false;
+}
+
+// Asks whether something needs this person. Returns how long to wait before asking again.
+uint32_t pollAlerts() {
+  static uint32_t signalled = 0;  // the last alert felt here; sent back so the server doesn't repeat it
+  JsonDocument doc;
+  {
+    JarRequest req("/v1/pendant/poll");
+    req.http.addHeader("Content-Type", "application/json");
+    int code = req.http.POST(String("{\"ack\":") + signalled + ",\"speaker\":" + (SPEAKER ? "true}" : "false}"));
+    if (code == 404) return OLD_SERVER_POLL_MS;
+    if (code != 200 || deserializeJson(doc, req.http.getString())) {
+      Serial.printf("asking for alerts failed: %d %s\n", code, code < 0 ? req.error(code).c_str() : "");
+      return ALERT_POLL_MS;
+    }
+  }  // the connection's memory is free again before a readout opens its own
+  uint32_t alert = doc["alert"] | 0;
+  if (alert && alert != signalled && !buttonPressed) {  // never into a recording; it comes again next time
+    signalled = alert;
+    Serial.printf("alert: %d thing(s) need you\n", doc["count"] | 0);
+    digitalWrite(PIN_LED, HIGH);
+    if (SPEAKER) speaker.chime(buttonPressed);
+    buzz(4, 40, 60);
+    if (!buttonPressed) digitalWrite(PIN_LED, LOW);
+  }
+  const char* what = doc["speak"]["what"] | "";
+  if (SPEAKER && *what && !buttonPressed) speak(what, doc["speak"]["id"] | 0);
+  return ALERT_POLL_MS;
 }
 
 bool wifiUp() {
@@ -323,6 +464,7 @@ bool wifiUp() {
 // Uploads run in their own task: a TLS handshake or a slow server can take seconds, and the button can't wait.
 void uploadTask(void*) {
   bool ntpStarted = false;
+  uint32_t lastPoll = 0, pollWait = 0;
   for (;; delay(50)) {
     if (buttonPressed || !wifiUp()) continue;
     if (!ntpStarted) { configTime(0, 0, "pool.ntp.org", "time.google.com"); ntpStarted = true; }
@@ -330,6 +472,18 @@ void uploadTask(void*) {
     if (lastUploadAttempt == 0 || millis() - lastUploadAttempt > UPLOAD_INTERVAL_MS) {
       lastUploadAttempt = millis();
       uploadPending();
+    }
+    if (buttonPressed) continue;
+    if (readRequest != READ_NOTHING) {
+      const char* what = readRequest == READ_TODAY ? "today" : "attention";
+      readRequest = READ_NOTHING;
+      speak(what);
+      continue;
+    }
+    bool answerDue = SPEAKER && lastUploaded && millis() - lastUploaded < ANSWER_WAIT_MS && pollWait <= ALERT_POLL_MS;
+    if (ALERT_POLL_MS && millis() - lastPoll >= (answerDue ? min(ANSWER_POLL_MS, pollWait) : pollWait)) {
+      pollWait = pollAlerts();
+      lastPoll = millis();
     }
   }
 }
@@ -341,7 +495,8 @@ void setup() {
   pinMode(PIN_MOTOR, OUTPUT);
   pinMode(PIN_LED, OUTPUT);
   digitalWrite(PIN_MOTOR, LOW);
-  attachInterrupt(digitalPinToInterrupt(PIN_BUTTON), onButton, FALLING);
+  if (SPEAKER) speaker.setup();
+  attachInterrupt(digitalPinToInterrupt(PIN_BUTTON), onButton, CHANGE);
   bootId = esp_random();
 
   if (!SD.begin(PIN_SD_CS)) {
@@ -356,6 +511,8 @@ void setup() {
     Serial.println("I2S (PDM mic) init failed");
     while (true) { buzz(3, 200, 150); delay(3000); }
   }
+
+  if (SPEAKER) speaker.chime(buttonPressed);  // heard at every power-up, so the wiring can be checked without a server
 
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
@@ -374,7 +531,7 @@ void loop() {
   if (digitalRead(PIN_BUTTON) == LOW) buttonPressed = true;
   if (buttonPressed) {
     delay(20);  // debounce
-    if (digitalRead(PIN_BUTTON) == LOW) recordMemo();
+    if (digitalRead(PIN_BUTTON) == LOW) handlePress();
     buttonPressed = false;
   }
   delay(5);

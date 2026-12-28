@@ -29,6 +29,8 @@ jobs:
           python-version: "3.12"
       - name: Ollama watch
         run: python -m unittest tests.test_ollama_watch -v
+      - name: Windows voices
+        run: python -m unittest tests.test_speech_windows -v
 
   android:
     runs-on: ubuntu-24.04

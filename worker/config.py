@@ -45,6 +45,7 @@ class Config:
     whisper_shadow: str = ""  # [transcribe] shadow: second model on every memo, saved only (worker/shadow.py)
     whisper_shadow_device: str = "cpu"  # [transcribe] shadow_device
     family_account: dict | None = None   # [family_account]: the family's own Jar Gmail (docs/CONNECT.md, part C)
+    pendant: dict | None = None   # [pendant]: its alerts and readouts (worker/pendant.py)
 
 
 def _path(root: Path, value: str) -> Path:
@@ -96,4 +97,5 @@ def load(path: Path | None = None, root: Path = ROOT) -> Config:
         contacts=raw.get("contacts", {}),
         points=raw.get("points", {}),
         family_account=raw.get("family_account", {}),
+        pendant=raw.get("pendant", {}),
     )

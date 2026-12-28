@@ -125,6 +125,14 @@ idea_credit_parents = false # the other parent's ideas earn too?
 memo_fix_coins = 0          # 0 = off
 memo_fix_per_day = 5
 
+# ---- The pendant (firmware/README.md, "Alerts and the speaker").
+[pendant]
+# What makes it buzz and chime. Leave out what you don't want; [] = no alerts, only readouts you ask for.
+alerts = ["reminders", "approvals", "handovers", "questions", "problems"]
+quiet = "22:00-07:00"     # only reminders alert then, the rest waits for the morning; "" = never quiet
+language = "he"           # readouts in "he" or "en", with Windows' own voices
+voice = ""                # a voice's name, if this PC has several: python -m worker.speech lists them
+
 # ---- Home status board (optional): a read-only GET /v1/monitor for a status screen elsewhere in the house.
 # Off until a key is set. Make it long and random; it only reveals versions and health, never memos.
 # [monitor]

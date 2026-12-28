@@ -16,6 +16,13 @@
 // Optional: the board's own BOOT button, for a test with nothing wired. Without this line it's D1.
 // #define BUTTON_PIN    0
 
+// Optional: a MAX98357 amplifier and speaker (firmware/README.md, "Alerts and the speaker").
+// #define HAS_SPEAKER
+// #define VOLUME        60    // percent
+
+// Optional: how often it asks the server for alerts, in seconds. 20 without this line; 0 = never.
+// #define ALERT_POLL_S  20
+
 #define DEVICE_ID     "jar-01"
 // Must match JAR_DEVICE_TOKEN on the server. Use a long random string.
 #define DEVICE_TOKEN  "change-me-to-a-long-random-string"
