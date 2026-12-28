@@ -5,12 +5,11 @@
 // It also asks the server every few seconds whether something needs you: then it buzzes (and chimes, with a
 // speaker). With a speaker, two taps read what needs you aloud and three taps read today's tasks.
 //
-// Board: Seeed XIAO ESP32S3 Sense (onboard PDM mic + microSD on the expansion board)
+// Board: Seeed XIAO ESP32S3 Sense (onboard PDM mic + microSD on the expansion board). One target per version of
+// the hardware: platformio.ini and variants/.
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include <NetworkClientSecure.h>
-#include <HTTPClient.h>
 #include <SD.h>
 #include <SPI.h>
 #include <ESP_I2S.h>
@@ -18,20 +17,14 @@
 #include <mbedtls/sha256.h>
 #include <time.h>
 #include <vector>
-#include "config.h"
+#include "device.h"
 #include "speaker.h"
 
 // ---------- pins ----------
 // The built-in user LED shares GPIO21 with the SD chip-select, so status uses an external LED.
-#ifndef BUTTON_PIN
-#define BUTTON_PIN D1                // GPIO2; config.h can choose another
-#endif
-static const int PIN_BUTTON   = BUTTON_PIN;  // button to GND, internal pull-up
+static const int PIN_BUTTON   = BUTTON_PIN;  // button to GND, internal pull-up; variants/<target>/variant.h
 static const int PIN_MOTOR    = D3;  // GPIO4  — transistor driving the vibration motor
 static const int PIN_LED      = D4;  // GPIO5  — optional status LED (330 R to GND)
-static const int PIN_SD_CS    = 21;  // fixed on the Sense board
-static const int PIN_PDM_CLK  = 42;  // fixed on the Sense board
-static const int PIN_PDM_DATA = 41;  // fixed on the Sense board
 
 // ---------- audio / behaviour ----------
 static const uint32_t SAMPLE_RATE        = 16000;
@@ -68,11 +61,6 @@ static const KnownWifi NETWORKS[] = {
 #endif
 };
 static const int NETWORK_COUNT = sizeof NETWORKS / sizeof NETWORKS[0];
-
-static const bool USE_TLS = strncmp(SERVER_URL, "https://", 8) == 0;
-// The Mozilla root certificates that ship with the ESP32 core.
-extern const uint8_t CA_BUNDLE_START[] asm("_binary_x509_crt_bundle_start");
-extern const uint8_t CA_BUNDLE_END[] asm("_binary_x509_crt_bundle_end");
 
 I2SClass i2s;
 // Set by the ISR, cleared when the recording is saved. While it is set, uploads stop and stay off the card.
@@ -114,8 +102,6 @@ String newMemoId() {
   snprintf(b, sizeof b, "%08lx%08lx", (unsigned long)esp_random(), (unsigned long)esp_random());
   return String(b);
 }
-
-bool clockValid() { return time(nullptr) > 1700000000; }
 
 String isoUtc(time_t t) {
   struct tm tm;
@@ -255,34 +241,6 @@ void handlePress() {
     readRequest = taps == 2 ? READ_ATTENTION : READ_TODAY;
   }
 }
-
-// ---------- talking to the server ----------
-// One request, with the token and the device's name on it.
-struct JarRequest {
-  // Without a CA bundle the core would accept any certificate, and the token would go to whoever answers.
-  NetworkClient plain;
-  NetworkClientSecure tls;
-  HTTPClient http;  // last, so it goes first
-
-  explicit JarRequest(const String& path, uint16_t timeoutMs = 15000) {
-    if (USE_TLS) {
-      tls.setCACertBundle(CA_BUNDLE_START, CA_BUNDLE_END - CA_BUNDLE_START);
-      tls.setHandshakeTimeout(15);  // seconds
-    }
-    http.begin(USE_TLS ? tls : plain, String(SERVER_URL) + path);
-    http.setTimeout(timeoutMs);
-    http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
-    http.addHeader("X-Device-Id", DEVICE_ID);
-  }
-
-  String error(int code) {
-    if (code >= 0) return http.getString();
-    String why = HTTPClient::errorToString(code);
-    char tlsError[100] = "";
-    if (USE_TLS && tls.lastError(tlsError, sizeof tlsError) < 0) why += String(", TLS: ") + tlsError;
-    return why;
-  }
-};
 
 // ---------- upload ----------
 // Wraps the WAV file so an upload stops as soon as the button is pressed (HTTPClient gives up on -1, but waits on 0).
@@ -523,7 +481,7 @@ void setup() {
   if (xTaskCreatePinnedToCore(uploadTask, "upload", 16384, nullptr, 1, nullptr, ARDUINO_RUNNING_CORE) != pdPASS)
     Serial.println("upload task failed to start — memos stay on the card");
 
-  Serial.printf("Jar ready, device %s, uploads to %s\n", DEVICE_ID, SERVER_URL);
+  Serial.printf("Jar ready: %s, firmware %s, device %s, uploads to %s\n", VARIANT, FW_VERSION, DEVICE_ID, SERVER_URL);
   buzz(1, 30);
 }
 

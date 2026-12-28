@@ -32,6 +32,30 @@ jobs:
       - name: Windows voices
         run: python -m unittest tests.test_speech_windows -v
 
+  # Every version of the pendant still builds (firmware/platformio.ini). config.h is the example: no real settings here.
+  # On Windows, where it is built for real: its short paths and backslashes have broken this before.
+  firmware:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v5
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('firmware/platformio.ini') }}
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Build all targets
+        run: |
+          cp src/config.example.h src/config.h
+          pio run -e check -e bench -e original -e slim -e speaker
+
   android:
     runs-on: ubuntu-24.04
     defaults:

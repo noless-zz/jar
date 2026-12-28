@@ -59,12 +59,42 @@ You'll need a few resistors (220 Ω, 330 Ω, 1 kΩ, 100 kΩ); they weren't in th
 
 1. Install VS Code + the PlatformIO extension.
 2. Copy `firmware/src/config.example.h` to `firmware/src/config.h` and fill in
-   your Wi-Fi, the PC's LAN IP, and the same token as the server.
+   your Wi-Fi, the PC's LAN IP, and the same token as the server. Every target uses this one file.
 3. Format the microSD as FAT32 (32 GB max) and insert it in the Sense board.
-4. No button wired yet? Add `#define BUTTON_PIN 0` to `config.h` to use the board's own BOOT button.
-5. Open the `firmware` folder in PlatformIO → Upload → Monitor (115200 baud).
+4. Open the `firmware` folder in VS Code, click the PlatformIO icon, and under **Project Tasks** open your target →
+   **Upload and Monitor**.
 
+From a terminal in the `firmware` folder: `pio run -e slim -t upload -t monitor`.
 The first build downloads the ESP32 toolchain (a few minutes).
+
+### Targets
+
+| Target | Hardware | Button | Speaker |
+|---|---|---|---|
+| `check` | bare Sense board and camera: tests the parts, records nothing | BOOT | no |
+| `bench` | bare Sense board, normal Jar firmware; the default | BOOT | no |
+| `original` | original case, plain or camera cover | D1 | no |
+| `slim` | slim case | D1 | no |
+| `speaker` | speaker case | D1 | yes |
+
+What makes a version different is in `variants/<target>/variant.h` and nowhere else, so its history is
+`git log -- firmware/variants/speaker`. Changes to `src/` go to every version. At power-up each one prints its target and
+the git commit it was built from (`-dirty` means it had changes that weren't committed):
+
+```
+Jar ready: speaker, firmware 3f3a368, device jar-speaker, uploads to http://192.168.1.50:8080
+```
+
+A new version is a new `variants/<name>/variant.h` and an `[env:<name>]` section in `platformio.ini`.
+
+**Moving from an older `config.h`:** delete its `BUTTON_PIN` and `HAS_SPEAKER` lines; the build stops and says so until you
+do. `DEVICE_ID` is optional now. Without it a pendant is called after its target, like `jar-slim`.
+
+### Checking a new board
+
+Upload `check` first. It needs only the board, its camera, antenna, a card and `config.h`. It tests the memory, card,
+microphone, camera, Wi-Fi and server, says PASS or FAIL for each and what to look at, and starts again when you press
+BOOT. Speak when it asks. It saves a picture as `/check/photo.jpg` on the card, to see whether the lens is sharp and clean.
 
 ### Away from home (HTTPS)
 
@@ -98,8 +128,8 @@ over 5 minutes while memos wait. From 22:00 to 07:00 only tasks with a time aler
 `[pendant]` in `config.toml` changes all of this (see `config.example.toml`).
 
 **With a speaker:** wire a MAX98357 board (Vin to BAT+, GND to GND, BCLK to D0, LRC to D2, DIN to D5, SD to D7) and an
-8 ohm speaker, then add `#define HAS_SPEAKER` to `config.h`. It chimes at power-up, so you can check the wiring at once.
-`#define VOLUME 60` sets the volume in percent.
+8 ohm speaker, and upload the `speaker` target. It chimes at power-up, so you can check the wiring at once.
+`#define VOLUME 60` in `config.h` sets the volume in percent.
 
 | You do | It |
 |---|---|
