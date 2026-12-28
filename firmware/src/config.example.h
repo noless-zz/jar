@@ -1,4 +1,4 @@
-// Copy this file to config.h and fill in your values. config.h is git-ignored.
+// Copy this file to config.h and fill in your values. config.h is git-ignored, and every target uses it.
 #pragma once
 
 #define WIFI_SSID     "your-home-ssid"
@@ -13,9 +13,15 @@
 // (see firmware/README.md).
 #define SERVER_URL    "http://192.168.1.50:8080"
 
-// Optional: the board's own BOOT button, for a test with nothing wired. Without this line it's D1.
-// #define BUTTON_PIN    0
+// Optional: the speaker's volume in percent. 60 without this line.
+// #define VOLUME        60
 
-#define DEVICE_ID     "jar-01"
+// Optional: how often it asks the server for alerts, in seconds. 20 without this line; 0 = never.
+// #define ALERT_POLL_S  20
+
+// Optional: this pendant's name on its memos. Without this line it's the target's: jar-bench, jar-slim…
+// Two pendants with the same token need different names.
+// #define DEVICE_ID     "jar-01"
+
 // Must match JAR_DEVICE_TOKEN on the server. Use a long random string.
 #define DEVICE_TOKEN  "change-me-to-a-long-random-string"

@@ -15,7 +15,7 @@ import json
 import logging
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -100,6 +100,8 @@ class Worker:
         self.points = PointsStore(cfg.data_dir / "points.json", self.family, cfg.timezone,
                                   PointsConfig.from_raw(cfg.points))
         self.tasks = TaskStore(cfg.data_dir / "tasks.json", self.family, cfg.notes_dir / "Tasks.md", self.points)
+        from .pendant import PendantConfig, Pendants
+        self.pendants = Pendants(cfg.data_dir, self.family, self.tasks, PendantConfig.from_raw(cfg.pendant))
         self._rate_retry_at = 0.0
         try:
             n = self.tasks.import_markdown(self.family.admin)
@@ -181,6 +183,8 @@ class Worker:
             m.update(status="done", actions=[], summary="No speech found.", processed_at=_now())
             log.info("  no speech: nothing to file")
             return
+        if self.read_aloud(m, notes, speaker, text, when):
+            return
         r = self.agent.run(text, notes, when, self.cfg.timezone, m.meta)
         self._ollama_warned, self._ollama_problem = False, ""
         notes.log_memo(m.meta.get("duration_ms", 0), m.meta.get("device_id", "?"), text,
@@ -195,6 +199,25 @@ class Worker:
                 r.tokens["num_ctx"], round(share * 100), r.tokens["prompt"], r.tokens["output"],
                 " — near the limit: raise [llm] num_ctx" if share > 0.85 else "")
         log.info("  done in %.1f s: %s", r.seconds, "; ".join(a["summary"] for a in r.actions))
+
+    def read_aloud(self, m: MemoFile, notes: Notes, speaker, text: str, when: datetime) -> bool:
+        """A memo that only asks the pendant to read something aloud (worker/pendant.py): no AI, nothing filed."""
+        from .pendant import asked_to_read
+        what = asked_to_read(text)
+        if what is None:
+            return False
+        if datetime.now(self.tz) - when > timedelta(minutes=10):
+            summary = "🔊 הבקשה כבר ישנה, לא הוקרא דבר."      # it waited on the card, or was filed again
+        elif self.pendants.ask(speaker, m.meta.get("device_id", ""), what):
+            summary = "🔊 מוקרא בתליון: " + ("המשימות להיום." if what == "today" else "מה שמחכה.")
+        else:
+            return False                                        # no pendant with a speaker around: an ordinary memo
+        notes.log_memo(m.meta.get("duration_ms", 0), m.meta.get("device_id", "?"), text, m.meta.get("language", ""),
+                       summary)
+        m.update(status="done", actions=[{"tool": "read_aloud", "summary": summary}], summary=summary,
+                 processed_at=_now(), error=None)
+        log.info("  %s", summary)
+        return True
 
     def forget_events(self, actions: list[dict]) -> None:
         """Re-filing: take back the family-calendar events the earlier filing made."""
