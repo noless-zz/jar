@@ -7,7 +7,7 @@ brooch, pendant, bracelet and belt clip.
 |---|---|---|---|---|
 | **Original** | 46 × 44 × 16 mm | beside the board: 602030, or 102030 with the deeper back | off, or on with the [camera cover](#camera-cover) (3.7 mm thicker) | no |
 | **[Slim](#slim-case)** | 26 × 47 × 28 mm | under the board: 602030 | on | no |
-| **[Speaker](#speaker-case)** | 46 × 60 × 20 mm | beside the board: 102030 | on | once the firmware can play it |
+| **[Speaker](#speaker-case)** | 46 × 60 × 20 mm | beside the board: 102030 | on | yes: chime and spoken readouts |
 
 Sizes leave out the mount and the button, which stands about 1 mm proud. Steps 1 to 6 are for the original case.
 
@@ -84,7 +84,8 @@ Check your maker's datasheet.
 
 1. For the plain cover, unplug the camera; the firmware doesn't use it yet. Press the antenna plug on: seat one side, then push.
 2. Format the card as FAT32 and put it in.
-3. Flash the firmware: see [firmware/README.md](../firmware/README.md). If the board isn't found, hold BOOT while you plug in USB.
+3. Upload the firmware for your case, `original`, `slim` or `speaker`: see [firmware/README.md](../firmware/README.md).
+   A new board? Upload `check` first; it tests the parts and the camera. If the board isn't found, hold BOOT while you plug in USB.
 4. Wait for one short buzz: it's ready.
 5. Hold the button, speak for a few seconds, let go. One short buzz when you press, two when it's saved.
 6. Check that the memo reached the server.
@@ -92,7 +93,8 @@ Check your maker's datasheet.
 | Buzz | Meaning |
 |---|---|
 | 1 long | shorter than 0.6 s, thrown away |
-| 3 long | card or microphone error: read the serial monitor |
+| 3 long | card or microphone error, or nothing could be read aloud: read the serial monitor |
+| 4 quick | something new needs you |
 | very weak | the 2N7000 isn't fully on at 3.3 V: use an NPN (2N2222, S8050, BC337) with 1 kΩ in place of 220 Ω |
 
 Do the first run on the same network as the server.
@@ -188,7 +190,8 @@ It has its own narrower mounts in `print/slim/`. The original case's mounts don'
 ![The speaker case on its pendant mount](images/speaker.png)
 
 It adds a MAX98357 I2S sound board and a 20 × 14 × 4.5 mm, 8 Ω, 1 W speaker.
-**The firmware can't play sound yet.** These pins are free, and they are the plan for that change:
+The firmware's `speaker` target plays through it: a chime for alerts, and readouts when you ask
+([firmware/README.md](../firmware/README.md)). It hasn't been tried on a real sound board yet. Wire it like this:
 
 | Sound board | To |
 |---|---|
