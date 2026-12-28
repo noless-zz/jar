@@ -82,10 +82,11 @@ part "Back shell" {
   // A fence keeps the board and its solder joints away from the battery.
   let fence_x = board_x + board_w / 2 + 1.35 mm
   let cell_y1 = -hy + 0.9 mm + cell_l
+  let fence_h = min(cell_t, 6 mm + extra) - 0.5 mm
   sketch fence_plan on xy(floor_t) {
     outline = rect(0.9 mm, cell_y1 + 13 mm, center: [fence_x, (cell_y1 - 13 mm) / 2])
   }
-  fence = extrude(fence_plan, min(cell_t, 6 mm + extra) - 0.5 mm)
+  fence = extrude(fence_plan, fence_h)
 
   // A second fence parts the battery from the motor and its driver. Wires pass at both ends.
   sketch bay_plan on xy(floor_t) { outline = rect(13 mm, 0.9 mm, center: [10 mm, cell_y1 + 0.75 mm]) }

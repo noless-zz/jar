@@ -1,0 +1,11 @@
+partdown 3
+part "LiPo cell" {
+  use back = part("back.part")
+  color "#b9bfc7"
+  mass 7 g
+  bought
+  designation "LiPo cell 602030, 3.7 V, with protection board and plug"
+  sketch plan on xy { outline = rect(back.cell_w, back.cell_l, corner: 0.6 mm) }
+  cell = extrude(plan, back.cell_t)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

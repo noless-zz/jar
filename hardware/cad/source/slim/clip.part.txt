@@ -1,0 +1,27 @@
+partdown 3
+part "Belt clip" {
+  use mount = part("belt.part")
+  use base = part("slide.part")
+  material "PETG"
+  color "#2f5d62"
+  made by print(walls: 5, infill: 60)
+  or made by print(process: "SLS"), material "PA12"
+
+  param belt_t = 5 mm in 3..8 mm "Room for the belt"
+  param arm_t = 2.6 mm in 2..4 mm "Arm thickness"
+  param clip_w = 28 mm in 24..30 mm "Clip width"
+  // Prints flat on its outer face, so the layers run along the arm. z = 0 meets the mount.
+  let z1 = -belt_t
+  let z0 = -belt_t - arm_t
+  sketch arm_plan on xy(z0) { outline = rect(clip_w, 45 mm, center: [0, -0.5 mm], corner: [6 mm, 6 mm, 3 mm, 3 mm]) }
+  arm = extrude(arm_plan, arm_t)
+  sketch block_plan on xy(z0) { outline = rect(clip_w, 12 mm, center: [0, 16 mm], corner: [0, 0, 3 mm, 3 mm]) }
+  block = extrude(block_plan, arm_t + belt_t)
+  inner = fillet(edges(arm.top, block, concave), 1.6 mm)
+  // A ridge that keeps the belt in, with a ramp to push it past.
+  sketch ridge_plan on yz { outline = polygon([[-21.5 mm, z1 - 0.3 mm], [-17 mm, z1 + 1.8 mm], [-15.6 mm, z1 + 1.8 mm], [-13.6 mm, z1 - 0.3 mm]]) }
+  ridge = extrude(ridge_plan, clip_w - 14 mm, both: true)
+  screws = hole(block.top, at: mount.screw_at, d: 1.7 mm, depth: 5.6 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame print_bed = place(arm.bottom, at: [0, 0])
+}

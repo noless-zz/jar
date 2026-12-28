@@ -1,24 +1,32 @@
 # Jar brooch: wearable hardware
 
-A 46 × 44 × 16 mm case for the pendant hardware, with mounts that slide on and click:
-brooch, pendant, bracelet and belt clip. One case, any mount.
+Printed cases for the pendant hardware, with mounts that slide on and click:
+brooch, pendant, bracelet and belt clip.
 
-![The case on its brooch mount, with the pendant, belt and bracelet mounts and the deeper back](images/case-and-mounts.png)
+| Case | Size | Battery | Camera | Sound |
+|---|---|---|---|---|
+| **Original** | 46 × 44 × 16 mm | beside the board: 602030, or 102030 with the deeper back | off, or on with the [camera cover](#camera-cover) (3.7 mm thicker) | no |
+| **[Slim](#slim-case)** | 26 × 47 × 28 mm | under the board: 602030 | on | no |
+| **[Speaker](#speaker-case)** | 46 × 60 × 20 mm | beside the board: 102030 | on | once the firmware can play it |
+
+Sizes leave out the mount and the button, which stands about 1 mm proud. Steps 1 to 6 are for the original case.
+
+![The original case on its brooch mount, the other mounts, and the camera cover on the deeper back](images/case-and-mounts.png)
 
 > **Status:** designed and checked on screen only. Nothing has been printed or worn yet.
 > Measure your parts (step 1) before you print.
 
 | Folder | What |
 |---|---|
-| `print/` | one STL per part, already the right way up, and `jar-brooch-all-parts.3mf` with settings |
-| `cad/` | `jar-brooch.step` for any CAD program; `source/` holds the parametric source (Partdown text) |
+| `print/` | one STL per part, already the right way up, and a `.3mf` with settings; `slim/` and `speaker/` hold the other two cases |
+| `cad/` | a STEP file per case for any CAD program; `source/` holds the parametric source (Partdown text) |
 | `images/` | pictures and the wiring diagram |
 
 ## Parts
 
 | Part | Qty | Notes |
 |---|---|---|
-| XIAO ESP32S3 Sense | 1 | with its antenna; the camera comes off |
+| XIAO ESP32S3 Sense | 1 | with its antenna; the camera comes off only for the plain cover |
 | LiPo cell 602030 or 102030 | 1 | 3.7 V, **with a protection board**; the 102030 needs the deep back |
 | microSD card | 1 | FAT32, 32 GB at most |
 | Push button 6 × 6 mm, two pins | 1 | about 5 mm to the tip |
@@ -26,9 +34,10 @@ brooch, pendant, bracelet and belt clip. One case, any mount.
 | 2N7000 transistor, 1N4148 diode | 1 each | |
 | Resistors 220 Ω and 100 kΩ | 1 each | 1 kΩ too, if you swap to an NPN transistor |
 | Plug lead that mates with the battery | 1 | JST 1.25 mm, 2 pins, so the battery can be unplugged |
-| Screws M2 × 10 mm, pan head | 2 | close the case |
+| Screws M2 × 10 mm, pan head | 2 | close the original case; the speaker case takes 3 |
+| Screws M2 × 16 mm, pan head | 3 | slim case only, in place of the M2 × 10 |
 | Screws M2 × 8 mm, countersunk | 3 | belt mount only |
-| 28 AWG wire, heat-shrink, 1 mm foam tape | | |
+| 28 AWG wire, heat-shrink, 1 mm foam tape, polyimide tape | | |
 | For your mount | | bar pin or two safety pins; cord with a breakaway clasp; or a 20 mm strap |
 
 ## 1. Measure first
@@ -44,6 +53,12 @@ These sizes are estimates or come from a shop page. If yours differ, change them
 | 602030 cell, width × length × thickness | 20 × 32.5 × 6 mm | `cell_w`, `cell_l`, `cell_t` |
 | 102030 cell, thickness | 10 mm | `cell_t` in the deep back |
 | Plastic body of your USB-C plug | up to 13 × 7 mm | `plug_w`, `plug_h` |
+| Lens center from the USB edge | 10.8 mm | `cam_y` in the cover |
+| Lens front above the back of the board | 15 mm | `front` in the camera, `lens_top` in the slim back |
+
+The camera's own size comes from Seeed's OV3660 drawing. Where it sits on the board comes from another builder,
+so measure both lens figures before you print a cover with a lens opening.
+The opening is 9 mm for a 6.2 mm lens barrel, so about 1 mm off still works.
 
 Check each cell too. Use only one with a small protection board under the tape at the wire end.
 Don't use a cell that is bare, puffy or dented.
@@ -67,7 +82,7 @@ Wire it loosely and run it from USB.
 With the flat face toward you and the legs down, an onsemi 2N7000 reads source, gate, drain from left to right.
 Check your maker's datasheet.
 
-1. Unplug the camera. Press the antenna plug on: seat one side, then push.
+1. For the plain cover, unplug the camera; the firmware doesn't use it yet. Press the antenna plug on: seat one side, then push.
 2. Format the card as FAT32 and put it in.
 3. Flash the firmware: see [firmware/README.md](../firmware/README.md). If the board isn't found, hold BOOT while you plug in USB.
 4. Wait for one short buzz: it's ready.
@@ -94,6 +109,9 @@ PETG, 0.2 mm layers, no supports. The STL files already lie the right way up.
 | `brooch.stl`, `pendant.stl`, `belt.stl` | 4 | 40 % |
 | `bracelet.stl` | 4 | 50 % |
 | `clip.stl` | 5 | 60 % |
+| `camera-cover.stl`, `camera-button.stl`, and the slim and speaker covers | 3 | 100 % |
+
+The other slim and speaker parts carry their settings in their `.3mf` files.
 
 Print the back, the cover and the button first, and try the board and battery in them.
 Then print one mount.
@@ -106,7 +124,7 @@ The board has no protection against swapped wires. **Swapped wires can destroy t
    **BAT− is the pad nearer the USB socket, BAT+ the one farther away.**
 2. Measure the battery's own plug with a multimeter. Don't trust the wire colors: these plugs have no standard.
 3. Check that + meets BAT+ before you ever join the plugs.
-4. Fix the two wires to the board with a drop of glue, so they can't tear off.
+4. Fix the two wires to the board with a drop of glue, so they can't tear off, and cover both joints with polyimide tape.
 5. Never cut both battery wires at once, and never solder to the cell itself.
 
 ## 5. Close it up
@@ -137,6 +155,59 @@ The case slides in from the top and clicks. To take it off, push the tab at the 
 | Bracelet | 20 mm strap over one bar, under the plate, over the other |
 | Belt | screw `clip.stl` to `belt.stl` with three M2 × 8 mm screws; fits belts up to 5 mm |
 
+## Camera cover
+
+`camera-cover.stl` with `camera-button.stl` replaces the plain cover and button. It fits both backs and takes the same screws.
+
+1. Leave the camera plugged in, lying flat on the board with its lens facing you.
+2. Lay the cover on without screws. The lens has to sit in the middle of its opening and just below the face.
+3. If it doesn't, change `cam_x` and `cam_y` in `cad/source/cam_cover.part.txt` and print the cover again.
+
+## Slim case
+
+![The slim case on its brooch mount](images/slim.png)
+
+The battery lies in the back, under a printed tray. The board, button and motor sit on the tray.
+
+![Inside the slim case, with the cover off](images/slim-inside.png)
+
+1. Press the button into its tower on the tray. Stick the motor to the outer side of its plate.
+2. Put the transistor, diode and resistors on the other side of the tower, each in heat-shrink.
+3. Lay the board on its ledges with the camera and card in.
+4. Lay the battery in the back between the side rails, its wires toward the end with two screw posts.
+5. Lower the tray and pull the battery's wires up through the hole. **No wire may lie under the tray.**
+6. Test the Wi-Fi, then stick the antenna to the left inside wall of the cover, seen from the front.
+7. Stand the plug in its pocket, join it and wait for the ready buzz.
+8. Lower the cover straight down, guiding the antenna past the tray. It must close with no push.
+9. Drive three M2 × 16 mm screws in from the back until they're snug.
+
+It has its own narrower mounts in `print/slim/`. The original case's mounts don't fit it.
+
+## Speaker case
+
+![The speaker case on its pendant mount](images/speaker.png)
+
+It adds a MAX98357 I2S sound board and a 20 × 14 × 4.5 mm, 8 Ω, 1 W speaker.
+**The firmware can't play sound yet.** These pins are free, and they are the plan for that change:
+
+| Sound board | To |
+|---|---|
+| Vin | battery +, on the board's side of the plug |
+| GND | GND |
+| BCLK | D0 (GPIO1) |
+| LRC | D2 (GPIO3) |
+| DIN | D5 (GPIO6) |
+| SD | D7 (GPIO44), low turns the sound board off |
+| Speaker + and − | the two speaker wires |
+
+![Inside the speaker case, with the cover off](images/speaker-inside.png)
+
+- Print `speaker/` plus `camera-button.stl`. It takes the original case's brooch, bracelet and belt mounts, and its own taller pendant.
+- Solder wires straight to the sound board. Its pins and green terminal don't fit. Allow 4 mm with the solder.
+- Lay the sound board flat, then the speaker over it, sound slot to the grille, with a ring of foam tape round the slot.
+- Stand the battery plug in the pocket at the top. **Nothing may lie on the battery.**
+- Three M2 × 10 mm screws close it.
+
 ## Battery life
 
 The firmware doesn't sleep yet, so expect hours, not days. These are estimates from Seeed's current figures.
@@ -152,14 +223,19 @@ The red light flashes while it charges and goes off when it's full.
 ## Safety
 
 - One cell per device. Never put a 102030 in the shallow back: the cover would crush it.
-- Don't charge it while worn, in bed or unattended.
+- Don't charge it while worn, in bed or unattended. Use a hard surface in a cool room.
+- Don't leave it in a hot car.
 - Stop using a cell that swells, dents or gets hot.
 - No cord, pin or small loose parts for small children, and no cord while sleeping.
 - It isn't waterproof.
-- Two loads were simulated: opening the belt clip with 35 N, and pulling the strap with 50 N. Both came out above twice the load in a typical print. That is an estimate, not a promise.
+- Some loads were simulated for a typical print. The aim was twice the load, or 1.5 times for the 250 N push.
+  All came out above that: belt clip opened with 35 N, strap pulled with 50 N, speaker pendant pulled with 50 N,
+  slim tray pressed with 50 N, and the three camera-ready fronts pushed with 250 N. For the camera and speaker covers
+  the push result is only a rough estimate. The plain cover wasn't tested for a push. None of this is a promise.
 - Have someone who knows batteries and wearables look it over before anyone wears it daily.
 
 ## Sources
 
 - [Seeed: XIAO ESP32S3 getting started](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/) for pins, battery pads, charging and current figures
+- [Seeed: OV3660 camera drawing](https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/new-res/OV3660_Camera_Module_Specification.pdf) for the camera's size
 - `firmware/src/main.cpp` for the pins and buzzes

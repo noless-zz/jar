@@ -1,0 +1,17 @@
+partdown 3
+part "Belt mount" {
+  use base = part("slide.part")
+  material "PETG"
+  color "#d9822b"
+  made by print(walls: 4, infill: 40)
+  or made by print(process: "SLS"), material "PA12"
+
+  // Three M2 screws go through here into the clip. Their heads lie below the surface, under the case.
+  let screw_at = [[-17 mm, 14 mm], [0, 14 mm], [17 mm, 14 mm]]
+  slide = import("slide.part")
+  frame front_face = place(origin: [0, 0, base.top_z], z: [0, 0, 1])
+  clip_screws = hole(front_face, at: screw_at, d: 2.3 mm, countersink_d: 4.4 mm)
+  frame print_bed = place(origin: [0, 0, base.low_z], z: [0, 0, -1])
+  frame clip_seat = place(origin: [0, 0, base.low_z], z: [0, 0, 1])
+  frame slide_seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

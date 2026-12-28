@@ -1,0 +1,165 @@
+partdown 3
+part "Speaker back shell" {
+  material "PETG"
+  color "#5a1f2e"
+  made by print(walls: 3, infill: 30)
+  or made by print(process: "SLS"), material "PA12"
+
+  param ext = 16 mm in 14..24 mm "Extra length for the speaker"
+  param spk_l = 20 mm in 18..24 mm "Speaker length, without its ears"
+  param spk_w = 14 mm in 12..18 mm "Speaker depth, from its sound slot back"
+  param spk_t = 4.5 mm in 3.5..6 mm "Speaker thickness"
+  param amp_t = 4 mm in 3..5 mm "Sound board with its solder joints (MEASURE)"
+  param cell_w = 20 mm in 18..24 mm "Battery width"
+  param cell_l = 32.5 mm in 28..36 mm "Battery length with its protection board"
+  param cell_t = 10 mm in 4..12 mm "Battery thickness"
+  param board_stack = 9.5 mm in 7..12 mm "Board height without the camera (MEASURE)"
+  param card_out = 4.5 mm in 0..6 mm "MicroSD card past the board edge (MEASURE)"
+  param wall = 2 mm in 1.6..3 mm "Wall"
+  param floor_t = 2 mm in 1.6..3 mm "Floor"
+  param standoff = 1.8 mm in 1..3 mm "Room for wires under the board"
+  param switch_h = 5 mm in 4..9 mm "Switch height, seat to plunger tip (MEASURE)"
+  param plug_w = 13 mm in 10..15 mm "USB plug opening width"
+  param plug_h = 7 mm in 6..9 mm "USB plug opening height"
+  param outer_r = 5 mm in 5..10 mm "Outside corner radius"
+
+  // rough: board 17.8 x 21 mm is Seeed's figure. Its stack height is worked out as 15 mm with the camera, less a 5.5 mm camera.
+  let board_w = 17.8 mm
+  let board_l = 21 mm
+  let hx = 20.9 mm
+  let hy = 20 mm
+  let top_in = hy + ext
+  let mid = ext / 2
+  let ox = hx + wall
+  let oy = hy + wall
+  let split_z = floor_t + standoff + board_stack + 0.9 mm - 2.4 mm
+  let board_x = -11.4 mm
+  let board_y0 = -hy + card_out + 0.5 mm
+  let board_y1 = board_y0 + board_l
+  let board_z = floor_t + standoff
+  let usb_z = board_z + 1.2 mm + 1.6 mm
+  let post_x = -2.6 mm
+  let post_y0 = -17.6 mm
+  let post_y1 = 20.6 mm
+  let post_x1 = 18.4 mm
+  let post_x2 = -18.4 mm
+  let post_y2 = top_in - 2.6 mm
+  let spk_x = 6.4 mm
+  let spk_z = floor_t + 0.3 mm + amp_t + 0.6 mm
+  let post_top = 5 mm
+  let btn_x = -13.6 mm
+  let btn_y = 13 mm
+  let rail = 1.2 mm
+  let ceiling_z = split_z + 2.4 mm
+
+  // The bottom 2.4 mm is a V-groove all round. The mounts slide into it.
+  sketch foot_plan on xy { outline = rect(2 * ox, 2 * oy + ext, center: [0, mid], corner: outer_r) }
+  foot = extrude(foot_plan, rail, draft: 45 deg)
+  sketch flare_plan on xy(2 * rail) { outline = rect(2 * ox, 2 * oy + ext, center: [0, mid], corner: outer_r) }
+  flare = extrude(flare_plan, rail, down: true, draft: 45 deg)
+  sketch body_plan on xy(2 * rail) { outline = rect(2 * ox, 2 * oy + ext, center: [0, mid], corner: outer_r) }
+  body = extrude(body_plan, split_z - 2 * rail)
+
+  // The hollow. Its corners are tight so the square battery fits.
+  sketch room_top on xy(split_z) { outline = rect(2 * hx, 2 * hy + ext, center: [0, mid], corner: 2 mm) }
+  room = cut(room_top, depth: split_z - floor_t)
+
+  // Three screw posts. All stand clear of the battery, so no screw can reach it.
+  let posts_at = [[post_x, post_y0], [post_x1, post_y1], [post_x2, post_y2]]
+  sketch post_plan on xy(floor_t) { outline = repeat(circle(d: 4.6 mm), at: posts_at) + rect(4.6 mm, 3 mm, center: [post_x, post_y0 - 1.5 mm]) + rect(3 mm, 4.6 mm, center: [post_x1 + 1.4 mm, post_y1]) + rect(2.6 mm, 2.4 mm, center: [17 mm, post_y1 + 1.8 mm]) + rect(3 mm, 4.6 mm, center: [post_x2 - 1.4 mm, post_y2]) + rect(4.6 mm, 3 mm, center: [post_x2, post_y2 + 1.4 mm]) }
+  posts = extrude(post_plan, post_top - floor_t)
+  // Pads thicken the floor round each screw head, so the head can't pull through.
+  sketch pad_plan on xy(floor_t) { outline = rect(6 mm, 5.6 mm, center: [post_x - 0.1 mm, post_y0 + 0.5 mm]) + rect(5.6 mm, 5.8 mm, center: [post_x1 + 0.1 mm, post_y1]) + rect(5.4 mm, 5.4 mm, center: [post_x2 + 0.2 mm, post_y2 - 0.1 mm]) }
+  head_pads = extrude(pad_plan, post_top - 3 mm + 1 mm - floor_t)
+  screws = hole(foot.bottom, at: [[post_x, -post_y0], [post_x1, -post_y1], [post_x2, -post_y2]], d: 2.4 mm, counterbore_d: 4 mm, counterbore_depth: post_top - 3 mm)
+
+  // Four corner ledges hold the board up, so wires fit under it.
+  sketch ledge_plan on xy(floor_t) {
+    left_two = rect(2.4 mm, 1.8 mm, center: [board_x - board_w / 2 + 0.9 mm, board_y0 + 0.9 mm]) + rect(2.4 mm, 1.8 mm, center: [board_x - board_w / 2 + 0.9 mm, board_y1 - 0.9 mm])
+    right_two = rect(2.4 mm, 1.8 mm, center: [board_x + board_w / 2 - 0.9 mm, board_y0 + 0.9 mm]) + rect(2.4 mm, 1.8 mm, center: [board_x + board_w / 2 - 0.9 mm, board_y1 - 0.9 mm])
+    outline = left_two + right_two
+  }
+  ledges = extrude(ledge_plan, board_z - floor_t)
+
+  // Two stops behind the board take the push of the USB plug.
+  sketch stop_plan on xy(floor_t) {
+    outline = rect(4 mm, 1.8 mm, center: [board_x - 6.6 mm, board_y1 + 1.1 mm]) + rect(4 mm, 1.8 mm, center: [board_x + 1.4 mm, board_y1 + 1.1 mm])
+  }
+  stops = extrude(stop_plan, board_z - floor_t + 2.4 mm)
+
+  // One corner block stops the board sliding out with the plug.
+  sketch keeper_plan on xy(floor_t) { outline = rect(3 mm, 1.6 mm, center: [-hx + 1.2 mm, board_y0 - 1 mm]) }
+  keeper = extrude(keeper_plan, board_z - floor_t + 2 mm)
+
+  // A fence keeps the board and its solder joints away from the battery.
+  let fence_x = board_x + board_w / 2 + 1.35 mm
+  let cell_y1 = -hy + 0.9 mm + cell_l
+  let fence_h = min(cell_t, 6 mm) - 0.5 mm
+  sketch fence_plan on xy(floor_t) {
+    outline = rect(0.9 mm, cell_y1 + 13 mm, center: [fence_x, (cell_y1 - 13 mm) / 2])
+  }
+  fence = extrude(fence_plan, fence_h)
+
+  // A second fence parts the battery from the sound board. Wires pass at the left end.
+  sketch bay_plan on xy(floor_t) { outline = rect(16 mm, 0.9 mm, center: [7.5 mm, cell_y1 + 0.75 mm]) }
+  bay_fence = extrude(bay_plan, min(cell_t, 6 mm) - 0.5 mm)
+
+  // The speaker lies over the sound board, on two stepped cheeks, with its slot against the top wall.
+  let spk_y1 = top_in - 0.8 mm
+  let cheek_y = spk_y1 - 8 mm
+  sketch cheek_low on xy(floor_t) {
+    left_cheek = rect(2.6 mm, 8 mm, center: [spk_x - spk_l / 2 - 0.6 mm, cheek_y])
+    outline = left_cheek + rect(2.6 mm, 8 mm, center: [spk_x + spk_l / 2 + 0.6 mm, cheek_y])
+  }
+  cheeks = extrude(cheek_low, spk_z - floor_t)
+  sketch cheek_high on xy(spk_z) {
+    outline = rect(1.3 mm, 5 mm, center: [spk_x - spk_l / 2 - 0.95 mm, cheek_y - 1.5 mm]) + rect(1.3 mm, 5 mm, center: [spk_x + spk_l / 2 + 0.95 mm, cheek_y - 1.5 mm])
+  }
+  cheek_tops = extrude(cheek_high, 2.4 mm)
+
+  // The coin motor stands on edge against the left wall, between two ribs.
+  sketch motor_plan on xy(floor_t) { outline = rect(3 mm, 0.9 mm, center: [-hx + 1.4 mm, 18.75 mm]) + rect(3 mm, 0.9 mm, center: [-hx + 1.4 mm, 30.15 mm]) }
+  motor_ribs = extrude(motor_plan, 4 mm)
+
+  // A pocket for the battery plug, so nothing hard can lie on the battery.
+  sketch plug_plan on xy(floor_t) { outline = rect(0.9 mm, 5.6 mm, center: [-15.2 mm, top_in - 2.7 mm]) + rect(0.9 mm, 5.6 mm, center: [-8.9 mm, top_in - 2.7 mm]) }
+  plug_pocket = extrude(plug_plan, 7 mm)
+
+  // The switch sits in a cup, so pressing it pushes on the shell and not on the battery.
+  let seat_z = split_z + 0.8 mm - switch_h
+  sketch cup_plan on xy(floor_t) { outline = rect(8.4 mm, 8.4 mm, center: [btn_x, btn_y], corner: 1 mm) }
+  cup = extrude(cup_plan, seat_z - floor_t + 1.6 mm)
+  sketch cup_pocket on xy(seat_z + 1.6 mm) { outline = rect(6.3 mm, 6.3 mm, center: [btn_x, btn_y]) }
+  cup_seat = cut(cup_pocket, depth: 1.6 mm)
+  sketch cup_slot on xy(seat_z + 1.6 mm) { outline = rect(11 mm, 2.6 mm, center: [btn_x + 2.5 mm, btn_y]) }
+  leg_slot = cut(cup_slot, depth: seat_z - floor_t + 1.6 mm)
+
+  // The USB-C opening is wide enough for the plug's plastic body.
+  sketch port_plan on xz(oy) { outline = rect(plug_w, plug_h, center: [board_x, usb_z], corner: 3 mm) }
+  port = cut(port_plan, depth: wall + 2 mm)
+
+  // Sound leaves the top edge through eight slots in front of the speaker's own slot.
+  sketch grille_plan on xz(0.5 mm - top_in) { outline = repeat(rect(1.2 mm, 3.4 mm, corner: 0.5 mm), at: [[spk_x - 7.7 mm, spk_z + 2.2 mm], [spk_x - 5.5 mm, spk_z + 2.2 mm], [spk_x - 3.3 mm, spk_z + 2.2 mm], [spk_x - 1.1 mm, spk_z + 2.2 mm], [spk_x + 1.1 mm, spk_z + 2.2 mm], [spk_x + 3.3 mm, spk_z + 2.2 mm], [spk_x + 5.5 mm, spk_z + 2.2 mm], [spk_x + 7.7 mm, spk_z + 2.2 mm]]) }
+  grille = cut(grille_plan, depth: wall + 0.5 mm)
+
+  // A step in the rim takes the cover's tongue and lines the two halves up.
+  sketch rim_plan on xy(split_z) {
+    step = rect(2 * hx + 2 mm, 2 * hy + 2 mm + ext, center: [0, mid], corner: 5 mm)
+    outline = step - rect(plug_w + 2 mm, 4 mm, center: [board_x, -hy - 1.9 mm])
+  }
+  rim = cut(rim_plan, depth: 1.4 mm)
+
+  // A dimple catches the bump on each mount.
+  sketch dimple_plan on foot.bottom { outline = rect(7 mm, 2.4 mm, center: [0, 13 mm], corner: 0.4 mm) }
+  dimple = cut(dimple_plan, depth: 1 mm)
+
+  frame seat = place(origin: [0, 0, split_z], z: [0, 0, 1])
+  frame slide = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame board_seat = place(origin: [board_x, board_y0, board_z], z: [0, 0, 1])
+  frame cell_seat = place(origin: [hx - 0.5 mm - cell_w / 2, cell_y1 - cell_l / 2, floor_t + 0.2 mm], z: [0, 0, 1])
+  frame motor_seat = place(origin: [-hx, 24.45 mm, floor_t + 5.2 mm], z: [1, 0, 0])
+  frame speaker_seat = place(origin: [spk_x, spk_y1, spk_z], z: [0, 0, 1])
+  frame amp_seat = place(origin: [spk_x, top_in - 10.3 mm, floor_t + 0.3 mm], z: [0, 0, 1])
+  frame switch_seat = place(origin: [btn_x, btn_y, seat_z], z: [0, 0, 1])
+  frame print_bed = place(foot.bottom, at: [0, 0])
+}

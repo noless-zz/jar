@@ -1,0 +1,41 @@
+partdown 3
+assembly "Jar speaker brooch" {
+  use back = part("vip_back.part")
+  use cover = part("vip_cover.part")
+  use button = part("button.part", reach: 2.6 mm, cap_more: 1.1 mm)
+  use board = part("board.part")
+  use camera = part("camera.part")
+  use cell = part("big_cell.part")
+  use amp = part("amp.part")
+  use speaker = part("speaker.part")
+  use motor = part("motor.part")
+  use switch = part("switch.part")
+  use antenna = part("antenna.part")
+  use pendant = part("pendant.part", rise: 16 mm, loop_t: 2.2 mm)
+  use brooch = part("brooch.part")
+  use bracelet = part("bracelet.part")
+  use belt = part("belt.part")
+  use clip = part("clip.part")
+  joint seam = fixed(back.seat, cover.rim, same_way: true)
+  joint press = prismatic(cover.button_axis, button.axis_in, same_way: true, limit: -0.4..0 mm, at: 0 mm)
+  joint board_fix = fixed(back.board_seat, board.seat, same_way: true)
+  joint camera_fix = fixed(back.board_seat, camera.seat, same_way: true)
+  joint cell_fix = fixed(back.cell_seat, cell.seat, same_way: true)
+  joint amp_fix = fixed(back.amp_seat, amp.seat, same_way: true)
+  joint speaker_fix = fixed(back.speaker_seat, speaker.seat, same_way: true)
+  joint motor_fix = fixed(back.motor_seat, motor.seat, same_way: true)
+  joint switch_fix = fixed(back.switch_seat, switch.seat, same_way: true)
+  joint antenna_fix = fixed(cover.antenna_seat, antenna.seat, same_way: true)
+
+  // The taller pendant mount is on the case. Lift the case along the rails to take it off.
+  joint pendant_place = fixed(back.slide, pendant.slide_seat, same_way: true)
+
+  // The other mounts are the same as the small case's. They stand beside it.
+  frame brooch_spot = place(origin: [80 mm, 0, 0], z: [0, 0, 1])
+  frame bracelet_spot = place(origin: [80 mm, -70 mm, 0], z: [0, 0, 1])
+  frame belt_spot = place(origin: [0, -80 mm, 0], z: [0, 0, 1])
+  joint brooch_place = fixed(brooch_spot, brooch.slide_seat, same_way: true)
+  joint bracelet_place = fixed(bracelet_spot, bracelet.slide_seat, same_way: true)
+  joint belt_place = fixed(belt_spot, belt.slide_seat, same_way: true)
+  joint clip_fix = fixed(belt.clip_seat, clip.seat, same_way: true)
+}

@@ -14,6 +14,9 @@ assembly "Jar brooch case" {
   use belt = part("belt.part")
   use clip = part("clip.part")
   use deep_back = part("back.part", extra: 4 mm, cell_t: 10 mm)
+  use cam_cover = part("cam_cover.part")
+  use cam_button = part("button.part", reach: 2.6 mm, cap_more: 1.1 mm)
+  use camera = part("camera.part")
   joint seam = fixed(back.seat, cover.rim, same_way: true)
   joint press = prismatic(cover.button_axis, button.axis_in, same_way: true, limit: -0.4..0 mm, at: 0 mm)
   joint board_fix = fixed(back.board_seat, board.seat, same_way: true)
@@ -35,4 +38,9 @@ assembly "Jar brooch case" {
   joint belt_place = fixed(belt_spot, belt.slide_seat, same_way: true)
   joint clip_fix = fixed(belt.clip_seat, clip.seat, same_way: true)
   joint deep_place = fixed(deep_spot, deep_back.slide, same_way: true)
+
+  // The camera cover and its longer button, shown on the deeper back. They fit either back.
+  joint cam_seam = fixed(deep_back.seat, cam_cover.rim, same_way: true)
+  joint cam_press = prismatic(cam_cover.button_axis, cam_button.axis_in, same_way: true, limit: -0.4..0 mm, at: 0 mm)
+  joint camera_fix = fixed(deep_back.board_seat, camera.seat, same_way: true)
 }
