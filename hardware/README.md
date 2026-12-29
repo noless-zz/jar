@@ -33,7 +33,7 @@ Sizes leave out the mount and the button, which stands about 1 mm proud. Steps 1
 | Coin motor 1027, 3 V | 1 | |
 | 2N7000 transistor, 1N4148 diode | 1 each | |
 | Resistors 220 Ω and 100 kΩ | 1 each | 1 kΩ too, if you swap to an NPN transistor |
-| Plug lead that mates with the battery | 1 | JST 1.25 mm, 2 pins, so the battery can be unplugged |
+| Header or plug lead that fits the battery's plug | 1 | 2 pins, so the battery can be unplugged: 1.5 mm between pins for the 602030, 2.0 mm for the 102030 |
 | Screws M2 × 10 mm, pan head | 2 | close the original case; the speaker case takes 3 |
 | Screws M2 × 16 mm, pan head | 3 | slim case only, in place of the M2 × 10 |
 | Screws M2 × 8 mm, countersunk | 3 | belt mount only |
