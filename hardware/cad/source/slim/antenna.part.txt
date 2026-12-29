@@ -1,0 +1,12 @@
+partdown 3
+part "Wi-Fi antenna film" {
+  color "#1c1d20"
+  mass 0.5 g
+  bought
+  designation "Wi-Fi antenna film that came with the XIAO"
+  sketch plan on xy { outline = rect(17.5 mm, 37.4 mm) }
+  film = extrude(plan, 0.3 mm)
+  sketch joint_plan on film.top { outline = rect(3 mm, 2 mm) }
+  joint_bump = extrude(joint_plan, 1.5 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

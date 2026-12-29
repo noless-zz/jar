@@ -1,0 +1,65 @@
+partdown 3
+part "Middle tray" {
+  use back = part("back.part")
+  material "PETG"
+  color "#8fb3a8"
+  made by print(walls: 3, infill: 100)
+  or made by print(process: "SLS"), material "PA12"
+
+  // z = 0 is the tray's underside, over the battery. It keeps solder and pushes off the battery.
+  let t = back.tray_t
+  let bx = back.board_x
+  let by0 = back.board_y0
+  let by1 = back.board_y1
+  let stand = back.board_z - back.tray_top
+  let x0 = -10.2 mm
+  let x1 = back.step_x1 - 0.15 mm
+
+  sketch plate_plan on xy { outline = rect(x1 - x0, 2 * back.hy + 1.7 mm, center: [(x0 + x1) / 2, 0], corner: 3.9 mm) }
+  plate = extrude(plate_plan, t)
+  screw_holes = hole(plate.top, at: back.posts_at, d: 2.4 mm)
+
+  // A tall lip and a cross rib stiffen the free edge beside the antenna.
+  sketch lip_plan on plate.top { outline = rect(1.2 mm, 33 mm, center: [x0 + 0.6 mm, 0.5 mm]) + rect(6 mm, 1 mm, center: [-6.8 mm, back.btn_y - 3.6 mm]) }
+  lip = extrude(lip_plan, 4 mm)
+
+  // Four ledges hold the board up, so wires fit under it.
+  sketch ledge_plan on plate.top {
+    left_two = rect(2.4 mm, 1.8 mm, center: [bx - 8 mm, by0 + 0.9 mm]) + rect(2.4 mm, 1.8 mm, center: [bx - 8 mm, by1 - 0.9 mm])
+    outline = left_two + rect(2.4 mm, 1.8 mm, center: [bx + 8 mm, by0 + 0.9 mm]) + rect(2.4 mm, 1.8 mm, center: [bx + 8 mm, by1 - 0.9 mm])
+  }
+  ledges = extrude(ledge_plan, stand)
+
+  // A lip under the board's USB edge keeps metal things out of the opening from the battery joints.
+  sketch guard_plan on plate.top { outline = rect(14 mm, 1 mm, center: [bx, by0 + 0.6 mm]) }
+  guard = extrude(guard_plan, stand - 0.1 mm)
+
+  // Two stops take the push of the USB plug, and a block keeps the board from sliding out with it.
+  sketch stop_plan on plate.top { outline = rect(4 mm, 1.8 mm, center: [bx - 6.4 mm, by1 + 1.05 mm]) + rect(4 mm, 1.8 mm, center: [bx + 1.4 mm, by1 + 1.05 mm]) + rect(2.2 mm, 1.6 mm, center: [8.8 mm, by0 - 0.95 mm]) }
+  stops = extrude(stop_plan, stand + 2.4 mm)
+
+  // The switch stands on a tower, so the button's push goes into the tray.
+  let seat_h = back.ceiling_z - 1.6 mm - back.switch_h - back.tray_z
+  sketch cup_plan on plate.top { outline = rect(8.4 mm, 8.4 mm, center: [back.btn_x, back.btn_y], corner: 1 mm) }
+  tower = extrude(cup_plan, seat_h - t + 1.6 mm)
+  sketch cup_pocket on xy(seat_h + 1.6 mm) { outline = rect(6.3 mm, 6.3 mm, center: [back.btn_x, back.btn_y]) }
+  cup_seat = cut(cup_pocket, depth: 1.6 mm)
+  sketch cup_slot on xy(seat_h + 1.6 mm) { outline = rect(8 mm, 2.6 mm, center: [back.btn_x + 1 mm, back.btn_y]) }
+  leg_slot = cut(cup_slot, depth: seat_h + 1.6 mm - t)
+
+  // The coin motor sticks to the outer face of this plate.
+  sketch motor_plan on plate.top { outline = rect(1.2 mm, 9.6 mm, center: [6.8 mm, back.btn_y + 0.3 mm]) }
+  motor_plate = extrude(motor_plan, 8 mm)
+
+  // The battery's wires come up here, and its plug stands in the pocket beside it.
+  sketch wire_plan on plate.top { outline = rect(4.6 mm, 3.4 mm, center: [3.4 mm, 19 mm], corner: 1 mm) }
+  wire_hole = cut(wire_plan)
+  sketch pocket_plan on plate.top { outline = rect(0.9 mm, 5.4 mm, center: [0.2 mm, 18.6 mm]) }
+  plug_rib = extrude(pocket_plan, 6 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame board_seat = place(origin: [bx, by0, t + stand], z: [0, 0, 1])
+  frame motor_seat = place(origin: [7.4 mm, back.btn_y + 0.3 mm, t + 5.2 mm], z: [1, 0, 0])
+  frame switch_seat = place(origin: [back.btn_x, back.btn_y, seat_h], z: [0, 0, 1])
+  frame print_bed = place(plate.bottom, at: [0, 0])
+}

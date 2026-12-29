@@ -1,0 +1,20 @@
+partdown 3
+part "Speaker, 20 x 14 mm" {
+  use back = part("vip_back.part")
+  color "#24262b"
+  mass 3 g
+  bought
+  designation "TR-WS-2014B cavity speaker, 8 ohm, 1 W, sound from its long edge"
+  // Body from the maker's drawing. Ears are scaled from the shop's photo.
+  // Origin is under the body, in the middle of the sound slot's edge.
+  sketch body_plan on xy { outline = rect(back.spk_l, back.spk_w, center: [0, -back.spk_w / 2]) }
+  body = extrude(body_plan, back.spk_t)
+  sketch ear_plan on xy(back.spk_t - 1.2 mm) {
+    ear = rect(4.3 mm, 4 mm, center: [back.spk_l / 2 + 2.1 mm, -2 mm], corner: 1.9 mm) - circle(d: 1.8 mm, center: [12.5 mm, -2 mm])
+    outline = ear + mirror(ear, across: y)
+  }
+  ears = extrude(ear_plan, 1.2 mm)
+  sketch slot_plan on xz(1.5 mm) { outline = rect(6.8 mm, 2 mm, center: [-3.8 mm, back.spk_t / 2]) + rect(6.8 mm, 2 mm, center: [3.8 mm, back.spk_t / 2]) }
+  sound_slot = cut(slot_plan, depth: 1.5 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

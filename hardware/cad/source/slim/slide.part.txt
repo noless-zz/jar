@@ -1,0 +1,49 @@
+partdown 3
+part "Slide base" {
+  use back = part("back.part")
+  material "PETG"
+  color "#d9822b"
+  made by print(walls: 4, infill: 40)
+
+  param gap = 0.2 mm in 0.1..0.4 mm "Sliding clearance per side"
+  param plate_t = 2.2 mm in 1.8..3 mm "Plate thickness"
+  // Every mount is built on this. The case slides in from the top and clicks at the bottom.
+  // z = 0 is the back of the case.
+  let g = gap * sqrt(2)
+  let r = back.rail
+  let ox = back.ox
+  let oy = back.oy
+  let top_z = -0.1 mm
+  let low_z = top_z - plate_t
+  let out = 1.8 mm
+
+  sketch plate_plan on xy(low_z) { outline = rect(2 * (ox + out), 2 * oy + 2.4 mm, center: [0, -1.2 mm], corner: 1.5 mm) }
+  plate = extrude(plate_plan, plate_t)
+
+  // V-shaped rails fit the groove round the back of the case.
+  sketch rail_plan on xz {
+    right_rail = polygon([[ox + g - top_z, top_z - 0.5 mm], [ox + g - top_z, top_z], [ox + g - r, r], [ox + g, 2 * r], [ox + out - 0.4 mm, 2 * r], [ox + out, 2 * r - 0.4 mm], [ox + out, top_z - 0.5 mm]])
+    outline = right_rail + mirror(right_rail, across: y)
+  }
+  rail_block = extrude(rail_plan, 2 * oy - 3.5 mm, both: true)
+
+  // The same shape across the bottom stops the case and holds that edge down.
+  sketch stop_plan on yz {
+    outline = polygon([[-oy - g + top_z, top_z - 0.5 mm], [-oy - g + top_z, top_z], [-oy - g + r, r], [-oy - g, 2 * r], [-oy - 2 * r + 0.4 mm, 2 * r], [-oy - 2 * r, 2 * r - 0.4 mm], [-oy - 2 * r, top_z - 0.5 mm]])
+  }
+  stop_bar = extrude(stop_plan, 27 mm, both: true)
+
+  // A springy tongue with a bump. Push its tab back to let the case out.
+  sketch tongue_plan on xy(2 * r) {
+    outline = rect(1 mm, oy + 12 mm, center: [-5 mm, 6 mm - (oy + 12 mm) / 2], corner: 0.4 mm) + rect(1 mm, oy + 12 mm, center: [5 mm, 6 mm - (oy + 12 mm) / 2], corner: 0.4 mm)
+  }
+  tongue_slots = cut(tongue_plan)
+  sketch clear_plan on xy(2 * r) { outline = rect(10 mm, 6 mm, center: [0, -oy - 2 mm]) }
+  tongue_clear = cut(clear_plan, depth: 2 * r - top_z)
+  sketch tab_plan on xy(low_z) { outline = rect(9 mm, 9 mm, center: [0, -oy + 1 mm], corner: 1.5 mm) }
+  tab = extrude(tab_plan, plate_t)
+  sketch bump_plan on yz { outline = polygon([[-14 mm, top_z - 0.3 mm], [-13.9 mm, 0.7 mm], [-13.3 mm, 0.7 mm], [-12 mm, top_z], [-12 mm, top_z - 0.3 mm]]) }
+  bump = extrude(bump_plan, 6 mm, both: true)
+
+  frame slide = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

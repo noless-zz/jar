@@ -1,0 +1,31 @@
+partdown 3
+part "XIAO ESP32S3 Sense, camera off" {
+  use back = part("back.part")
+  color "#23262b"
+  mass 4 g
+  bought
+  designation "XIAO ESP32S3 Sense, camera unplugged"
+  // rough: outline from Seeed's figures. Heights are estimates, so measure your board.
+  // Origin is the middle of the USB edge, under the board.
+  sketch pcb_plan on xy { outline = rect(back.board_w, back.board_l, center: [0, back.board_l / 2], corner: 1.8 mm) }
+  pcb = extrude(pcb_plan, 1.2 mm)
+  sketch usb_plan on xz(1.5 mm) { outline = rect(9 mm, 3.2 mm, center: [0, 2.8 mm], corner: 1.5 mm) }
+  usb = extrude(usb_plan, 7.4 mm, down: true)
+  sketch shield_plan on pcb.top { outline = rect(12 mm, 10 mm, center: [0, 11.5 mm]) }
+  shield = extrude(shield_plan, 2.4 mm)
+  sketch plug_plan on pcb.top { outline = rect(10 mm, 3 mm, center: [1 mm, 18.6 mm]) }
+  joiner = extrude(plug_plan, 5 mm)
+  sketch sense_plan on xy(6.2 mm) { outline = rect(back.board_w, 17 mm, center: [0, 12.5 mm], corner: 1.5 mm) }
+  sense = extrude(sense_plan, 1 mm)
+  sketch slot_plan on sense.top { outline = rect(12 mm, 6 mm, center: [0, 8.5 mm]) }
+  card_slot = extrude(slot_plan, 1.6 mm)
+  sketch flex_plan on sense.top { outline = rect(16.5 mm, 4.5 mm, center: [0, 18 mm]) }
+  flex_socket = extrude(flex_plan, back.board_stack - 7.2 mm)
+  sketch mic_plan on sense.top { outline = rect(2.6 mm, 3.4 mm, center: [6.6 mm, 13.2 mm]) }
+  mic = extrude(mic_plan, 1 mm)
+  sketch card_plan on xy(7.6 mm) { outline = rect(11 mm, 14 mm, center: [0, 7 mm - back.card_out], corner: 0.8 mm) }
+  card = extrude(card_plan, 0.8 mm)
+  color pcb.top + sense.top "#1d5b3a"
+  color usb.sides + card_slot.top + shield.top "#c9ccd1"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

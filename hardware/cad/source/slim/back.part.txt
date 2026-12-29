@@ -1,0 +1,88 @@
+partdown 3
+part "Slim back shell" {
+  material "PETG"
+  color "#2f5d62"
+  made by print(walls: 3, infill: 40)
+  or made by print(process: "SLS"), material "PA12"
+
+  param cell_w = 20 mm in 18..21 mm "Battery width"
+  param cell_l = 32.5 mm in 28..33 mm "Battery length with its protection board"
+  param cell_t = 6 mm in 4..8 mm "Battery thickness"
+  param swell = 0.8 mm in 0.5..2 mm "Room for the battery to swell"
+  param board_stack = 9.5 mm in 7..12 mm "Board height without the camera (MEASURE)"
+  param card_out = 4.5 mm in 0..5 mm "MicroSD card past the board edge (MEASURE)"
+  param lens_top = 15 mm in 13..16 mm "Lens front above the back of the board (MEASURE)"
+  param switch_h = 5 mm in 4..9 mm "Switch height, seat to plunger tip (MEASURE)"
+  param wall = 2 mm in 1.6..3 mm "Wall"
+  param floor_t = 2 mm in 1.6..3 mm "Floor"
+  param plug_w = 13 mm in 10..15 mm "USB plug opening width"
+  param plug_h = 7 mm in 6..9 mm "USB plug opening height"
+  param outer_r = 5 mm in 5..10 mm "Outside corner radius"
+
+  // From the back: battery, tray, board, camera. The battery has its own closed room.
+  let board_w = 17.8 mm
+  let board_l = 21 mm
+  let hx = 10.8 mm
+  let hy = 21.5 mm
+  let ox = hx + wall
+  let oy = hy + wall
+  let rail = 1.2 mm
+  let cell_z = floor_t + 0.2 mm
+  let tray_z = cell_z + cell_t + swell
+  let tray_t = 1.6 mm
+  let split_z = tray_z + tray_t / 2
+  let tray_top = tray_z + tray_t
+  let board_z = tray_top + 1.4 mm
+  let ceiling_z = board_z + lens_top - 2 mm
+  let board_x = 0.6 mm
+  let board_y0 = -hy + card_out + 0.5 mm
+  let board_y1 = board_y0 + board_l
+  let btn_x = 0 mm
+  let btn_y = 10.5 mm
+  let post_x = 8.1 mm
+  let post_y = 19.3 mm
+  let posts_at = [[-post_x, -post_y], [-post_x, post_y], [post_x, post_y]]
+  let step_x0 = -10.4 mm
+  let step_x1 = hx + 1 mm
+
+  // The bottom 2.4 mm is a V-groove all round. The mounts slide into it.
+  sketch foot_plan on xy { outline = rect(2 * ox, 2 * oy, corner: outer_r) }
+  foot = extrude(foot_plan, rail, draft: 45 deg)
+  sketch flare_plan on xy(2 * rail) { outline = rect(2 * ox, 2 * oy, corner: outer_r) }
+  flare = extrude(flare_plan, rail, down: true, draft: 45 deg)
+  sketch body_plan on xy(2 * rail) { outline = rect(2 * ox, 2 * oy, corner: outer_r) }
+  body = extrude(body_plan, split_z - 2 * rail)
+
+  // The battery's room.
+  sketch room_top on xy(split_z) { outline = rect(2 * hx, 2 * hy, corner: 2 mm) }
+  room = cut(room_top, depth: split_z - floor_t)
+
+  // Three screw posts, past the ends of the battery, so no screw can reach it.
+  sketch post_plan on xy(floor_t) {
+    webs = rect(4.6 mm, 3 mm, center: [-post_x, -post_y - 1.4 mm]) + rect(4.6 mm, 3 mm, center: [-post_x, post_y + 1.4 mm]) + rect(4.6 mm, 3 mm, center: [post_x, post_y + 1.4 mm])
+    outline = repeat(circle(d: 4.6 mm), at: posts_at) + webs + rect(3 mm, 4.6 mm, center: [post_x + 1.4 mm, post_y])
+  }
+  posts = extrude(post_plan, tray_z - floor_t)
+  // Pads thicken the floor round each screw head, so the head can't pull through.
+  sketch pad_plan on xy(floor_t) { outline = rect(6 mm, 5.6 mm, center: [-post_x + 0.2 mm, -post_y - 0.1 mm]) + rect(6 mm, 5.4 mm, center: [-post_x + 0.2 mm, post_y + 0.1 mm]) + rect(6 mm, 5.4 mm, center: [post_x - 0.2 mm, post_y + 0.1 mm]) }
+  head_pads = extrude(pad_plan, 1 mm)
+  screws = hole(foot.bottom, at: [[-post_x, post_y], [-post_x, -post_y], [post_x, -post_y]], d: 2.4 mm, counterbore_d: 4 mm, counterbore_depth: 2 mm)
+
+  // Low rails keep the battery centered, so its edge can't sit under the antenna.
+  sketch guide_plan on xy(floor_t) { outline = rect(0.8 mm, 28 mm, center: [-hx + 0.2 mm, 0]) + rect(0.8 mm, 28 mm, center: [hx - 0.2 mm, 0]) }
+  cell_guides = extrude(guide_plan, 5 mm)
+
+  // The tray lies on this step along three sides. The antenna passes on the fourth.
+  sketch step_plan on xy(split_z) { outline = rect(step_x1 - step_x0, 2 * hy + 2 mm, center: [(step_x0 + step_x1) / 2, 0], corner: 4 mm) }
+  tray_step = cut(step_plan, depth: tray_t / 2)
+
+  // A dimple catches the bump on each mount.
+  sketch dimple_plan on foot.bottom { outline = rect(7 mm, 2.4 mm, center: [0, 13 mm], corner: 0.4 mm) }
+  dimple = cut(dimple_plan, depth: 1 mm)
+
+  frame seat = place(origin: [0, 0, split_z], z: [0, 0, 1])
+  frame tray_seat = place(origin: [0, 0, tray_z], z: [0, 0, 1])
+  frame slide = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame cell_seat = place(origin: [0, 0, cell_z], z: [0, 0, 1])
+  frame print_bed = place(foot.bottom, at: [0, 0])
+}

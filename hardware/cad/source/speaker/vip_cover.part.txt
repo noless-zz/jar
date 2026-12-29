@@ -1,0 +1,82 @@
+partdown 3
+part "Speaker cover" {
+  use back = part("vip_back.part")
+  material "PETG"
+  color "#e9dfc9"
+  made by print(walls: 3, infill: 100)
+  or made by print(process: "SLS"), material "PA12"
+
+  param skin = 2.7 mm in 1.6..3 mm "Front thickness"
+  param button_d = 11 mm in 9..12 mm "Button diameter"
+  param pilot_d = 1.7 mm in 1.5..1.9 mm "Pilot hole for the M2 screws"
+
+  param lift = 2.6 mm in 1.6..5 mm "Extra height over the camera"
+  param cam_y = 10.8 mm in 8..14 mm "Lens center from the USB edge (MEASURE)"
+  param cam_x = 0 mm in -2..2 mm "Lens center from the board's middle (MEASURE)"
+  param cam_d = 9 mm in 7..10 mm "Lens opening, for the OV3660's 6.2 mm barrel"
+
+  // Drawn with z = 0 on the seam, so one cover fits both back shells.
+  let ceil = 2.4 mm + lift
+  let top_z = ceil + skin
+  let edge = 1.8 mm
+
+  sketch lid_plan on xy { outline = rect(2 * back.ox, 2 * back.oy + back.ext, center: [0, back.mid], corner: back.outer_r) }
+  lid = extrude(lid_plan, top_z)
+  // A crisp bevel that prints face down with no supports.
+  bevel = chamfer(edges(lid.top, lid.sides), edge)
+  sketch room_plan on lid.bottom { outline = rect(2 * back.hx, 2 * back.hy + back.ext, center: [0, -back.mid], corner: 2 mm) }
+  room = cut(room_plan, depth: ceil)
+
+  // The tongue sits in the step of the back shell's rim.
+  sketch tongue_plan on xy(0.5 mm) {
+    long_way = rect(2 * back.hx + 1.6 mm, 2 * back.hy - 9 mm + back.ext, center: [0, back.mid]) + rect(2 * back.hx - 9 mm, 2 * back.hy + 1.6 mm + back.ext, center: [0, back.mid])
+    outline = long_way - rect(2 * back.hx, 2 * back.hy + back.ext, center: [0, back.mid]) - rect(back.plug_w + 2.6 mm, 4 mm, center: [back.board_x, -back.hy - 1.9 mm])
+  }
+  tongue = extrude(tongue_plan, 1.7 mm, down: true)
+
+  // Three hollow bosses take the screws that come through the back.
+  sketch boss_plan on xy(ceil) { outline = repeat(circle(d: 4.2 mm), at: back.posts_at) }
+  bosses = extrude(boss_plan, ceil + back.split_z - back.post_top - 0.1 mm, down: true)
+  pilots = hole(bosses.end, at: [[back.post_x, -back.post_y0], [back.post_x1, -back.post_y1], [back.post_x2, -back.post_y2]], d: pilot_d, depth: 8 mm)
+
+  // The button drops through here.
+  button_hole = hole(lid.top, at: [back.btn_x, back.btn_y], d: button_d + 0.6 mm)
+  sketch halo_plan on lid.top { outline = circle(d: button_d + 2.8 mm, center: [back.btn_x, back.btn_y]) - circle(d: button_d + 1.8 mm, center: [back.btn_x, back.btn_y]) }
+  halo = cut(halo_plan, depth: 0.4 mm)
+
+  // The lens looks out here, sunk below the face so it can't rub. The wide bevel keeps its 103 degree view clear.
+  let lens = [back.board_x + cam_x, back.board_y0 + cam_y]
+  lens_hole = hole(lid.top, at: lens, d: cam_d)
+  lens_rim = chamfer(edges(lid.top, lens_hole), 1.2 mm)
+
+  // Five holes over the microphone, close together to clear the camera.
+  let mic = [back.board_x + back.board_w / 2 - 1.3 mm, back.board_y1 - 7.8 mm]
+  mic_holes = hole(lid.top, at: [mic, [mic[0] + 1.4 mm, mic[1]], [mic[0] - 1.4 mm, mic[1]], [mic[0], mic[1] + 1.4 mm], [mic[0], mic[1] - 1.4 mm]], d: 0.9 mm)
+  sketch mic_tube on xy(ceil) { outline = circle(d: 5.8 mm, center: mic) - circle(d: 4 mm, center: mic) }
+  mic_ring = extrude(mic_tube, lift + 0.6 mm, down: true)
+
+  // This rib lands on the fence beside the battery, so a push on the front goes to the back shell.
+  sketch prop_plan on xy(ceil) { outline = rect(1.6 mm, 20 mm, center: [back.fence_x, -2 mm]) }
+  prop = extrude(prop_plan, ceil + back.split_z - back.floor_t - back.fence_h - 0.25 mm, down: true)
+
+  // A pad presses the board down through 1 mm foam tape, behind the camera.
+  sketch pad_plan on xy(ceil) { outline = rect(10 mm, 2 mm, center: [back.board_x - 1 mm, back.board_y1 - 1.4 mm]) }
+  pad = extrude(pad_plan, lift + 0.4 mm, down: true)
+
+  // Two ribs hold the speaker down through 1 mm foam tape.
+  sketch rib_plan on xy(ceil) { outline = rect(1.6 mm, 7 mm, center: [back.spk_x - 6 mm, back.spk_y1 - 7.5 mm]) + rect(1.6 mm, 7 mm, center: [back.spk_x + 6 mm, back.spk_y1 - 7.5 mm]) }
+  ribs = extrude(rib_plan, ceil + back.split_z - back.spk_z - back.spk_t - 1 mm, down: true)
+
+  // Fine grooves over the speaker end, 0.4 mm deep.
+  sketch groove_plan on lid.top { outline = repeat(rect(2 * back.hx - 6 mm, 0.8 mm), at: [[0, back.hy + 4 mm], [0, back.hy + 6.4 mm], [0, back.hy + 8.8 mm], [0, back.hy + 11.2 mm]]) }
+  grooves = cut(groove_plan, depth: 0.4 mm)
+
+  // The name, two layers deep.
+  sketch name_plan on lid.top { outline = text("jar", height: 7 mm, font: bold, at: [17.5 mm, -17 mm], align: right) }
+  name = cut(name_plan, depth: 0.4 mm)
+
+  frame rim = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame button_axis = place(origin: [back.btn_x, back.btn_y, ceil], z: [0, 0, 1])
+  frame antenna_seat = place(origin: [10.85 mm, -0.8 mm, ceil], z: [0, 0, -1])
+  frame print_bed = place(lid.top, at: [0, 0])
+}

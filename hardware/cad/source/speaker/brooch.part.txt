@@ -1,0 +1,24 @@
+partdown 3
+part "Brooch mount" {
+  use base = part("slide.part")
+  material "PETG"
+  color "#d9822b"
+  made by print(walls: 4, infill: 40)
+  or made by print(process: "SLS"), material "PA12"
+
+  param bar_l = 36 mm in 25..42 mm "Brooch pin length"
+  param bar_w = 5.8 mm in 4..9 mm "Brooch pin width"
+  slide = import("slide.part")
+  // Two ears for ordinary safety pins, or for stitching.
+  sketch ear_plan on xy(base.low_z) {
+    ear = polygon([[8 mm, 18 mm], [22 mm, 18 mm], [22 mm, 26 mm], [18.5 mm, 29 mm], [11.5 mm, 29 mm], [8 mm, 26 mm]], corner: 2 mm)
+    eye = circle(d: 3.6 mm, center: [15 mm, 25.4 mm])
+    outline = (ear - eye) + mirror(ear - eye, across: y)
+  }
+  ears = extrude(ear_plan, base.plate_t)
+  // A shallow bed on the back for a glued brooch pin. It sits high so the case hangs flat.
+  sketch bed_plan on xy(base.low_z + 0.7 mm) { outline = rect(bar_l, bar_w, center: [0, 14 mm], corner: 1 mm) }
+  bed = cut(bed_plan, depth: 2 mm)
+  frame print_bed = place(origin: [0, 0, base.low_z], z: [0, 0, -1])
+  frame slide_seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

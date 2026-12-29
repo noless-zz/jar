@@ -1,0 +1,15 @@
+partdown 3
+part "6x6 push switch" {
+  use back = part("back.part")
+  color "#3a3d42"
+  mass 0.3 g
+  bought
+  designation "Push switch 6 × 6 mm, two pins"
+  sketch plan on xy { outline = rect(6 mm, 6 mm) }
+  case = extrude(plan, 3.5 mm)
+  sketch tip_plan on case.top { outline = circle(d: 3.5 mm) }
+  tip = extrude(tip_plan, back.switch_h - 3.5 mm)
+  sketch leg_plan on case.bottom { outline = rect(0.7 mm, 0.4 mm, center: [2.3 mm, 0]) + rect(0.7 mm, 0.4 mm, center: [-2.3 mm, 0]) }
+  legs = extrude(leg_plan, 3.5 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

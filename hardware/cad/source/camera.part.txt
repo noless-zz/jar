@@ -1,0 +1,18 @@
+partdown 3
+part "Camera, plugged in" {
+  color "#1a1c20"
+  mass 1 g
+  bought
+  designation "OV3660 camera that came with the XIAO"
+  param front = 15 mm in 12.5..16 mm "Lens front above the back of the board (MEASURE)"
+  // Module sizes are from Seeed's OV3660 drawing. Where it sits on the board is another builder's figure.
+  // Seeed gives 15 mm for the whole stack, and that builder measured 13.4 mm.
+  // Origin is under the board, in the middle of the USB edge.
+  sketch body_plan on xy(front - 5.3 mm) { outline = rect(8 mm, 8 mm, center: [0, 10.8 mm], corner: 0.3 mm) }
+  housing = extrude(body_plan, 1.85 mm)
+  sketch barrel_plan on housing.top { outline = circle(d: 6.2 mm, center: [0, 10.8 mm]) }
+  barrel = extrude(barrel_plan, 3.45 mm)
+  sketch glass_plan on barrel.end { outline = circle(d: 2.4 mm, center: [0, 10.8 mm]) }
+  glass = cut(glass_plan, depth: 0.3 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

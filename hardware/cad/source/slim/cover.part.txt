@@ -1,0 +1,71 @@
+partdown 3
+part "Slim cover" {
+  use back = part("back.part")
+  material "PETG"
+  color "#e9dfc9"
+  made by print(walls: 3, infill: 100)
+  or made by print(process: "SLS"), material "PA12"
+
+  param skin = 2.7 mm in 1.6..3 mm "Front thickness"
+  param button_d = 11 mm in 9..12 mm "Button diameter"
+  param pilot_d = 1.7 mm in 1.5..1.9 mm "Pilot hole for the M2 screws"
+  param cam_y = 10.8 mm in 8..14 mm "Lens center from the USB edge (MEASURE)"
+  param cam_x = 0 mm in -2..2 mm "Lens center from the board's middle (MEASURE)"
+  param cam_d = 9 mm in 7..10 mm "Lens opening, for the OV3660's 6.2 mm barrel"
+
+  // Drawn with z = 0 on the seam. It's a deep cap that comes down over the board.
+  let ceil = back.ceiling_z - back.split_z
+  let top_z = ceil + skin
+  let edge = 1.8 mm
+
+  sketch lid_plan on xy { outline = rect(2 * back.ox, 2 * back.oy, corner: back.outer_r) }
+  lid = extrude(lid_plan, top_z)
+  // A crisp bevel that prints face down with no supports.
+  bevel = chamfer(edges(lid.top, lid.sides), edge)
+  sketch room_plan on lid.bottom { outline = rect(2 * back.hx, 2 * back.hy, corner: 2 mm) }
+  room = cut(room_plan, depth: ceil)
+  // The tray's edge sits in this step and lines the halves up.
+  sketch step_plan on lid.bottom { outline = rect(back.step_x1 - back.step_x0, 2 * back.hy + 2 mm, center: [(back.step_x0 + back.step_x1) / 2, 0], corner: 4 mm) }
+  tray_step = cut(step_plan, depth: back.tray_t / 2 + 0.1 mm)
+
+  // Three bosses take the screws that come through the back and the tray.
+  sketch boss_plan on xy(ceil) {
+    webs = rect(3 mm, 3 mm, center: [-back.post_x, -back.post_y - 1.4 mm]) + rect(3 mm, 3 mm, center: [-back.post_x, back.post_y + 1.4 mm]) + rect(3 mm, 3 mm, center: [back.post_x, back.post_y + 1.4 mm])
+    outline = repeat(circle(d: 4.2 mm), at: back.posts_at) + webs
+  }
+  bosses = extrude(boss_plan, ceil - back.tray_t / 2 - 0.1 mm, down: true)
+  pilots = hole(bosses.end, at: [[-back.post_x, back.post_y], [-back.post_x, -back.post_y], [back.post_x, -back.post_y]], d: pilot_d, depth: 9 mm)
+
+  // The button drops through here.
+  button_hole = hole(lid.top, at: [back.btn_x, back.btn_y], d: button_d + 0.6 mm)
+  sketch halo_plan on lid.top { outline = circle(d: button_d + 2.8 mm, center: [back.btn_x, back.btn_y]) - circle(d: button_d + 1.8 mm, center: [back.btn_x, back.btn_y]) }
+  halo = cut(halo_plan, depth: 0.4 mm)
+
+  // The lens looks out here, sunk below the face so it can't rub. The wide bevel keeps its 103 degree view clear.
+  let lens = [back.board_x + cam_x, back.board_y0 + cam_y]
+  lens_hole = hole(lid.top, at: lens, d: cam_d)
+  lens_rim = chamfer(edges(lid.top, lens_hole), 1.2 mm)
+
+  // Five holes over the microphone.
+  let mic = [back.board_x + back.board_w / 2 - 1.3 mm, back.board_y1 - 7.8 mm]
+  mic_holes = hole(lid.top, at: [mic, [mic[0] + 1.4 mm, mic[1]], [mic[0] - 1.4 mm, mic[1]], [mic[0], mic[1] + 1.4 mm], [mic[0], mic[1] - 1.4 mm]], d: 0.9 mm)
+  sketch mic_tube on xy(ceil) { outline = circle(d: 5.8 mm, center: mic) - circle(d: 4 mm, center: mic) }
+  mic_ring = extrude(mic_tube, 3.2 mm, down: true)
+
+  // A beam between the two holes stiffens the front. It also presses the board down through 1 mm foam tape, behind the camera.
+  sketch pad_plan on xy(ceil) { outline = rect(21.2 mm, 2.8 mm, center: [0.2 mm, back.board_y1 - 2.4 mm]) }
+  pad = extrude(pad_plan, back.ceiling_z - back.board_z - back.board_stack - 0.8 mm, down: true)
+
+  // The USB-C opening is wide enough for the plug's plastic body.
+  sketch port_plan on xz(back.oy) { outline = rect(back.plug_w, back.plug_h, center: [back.board_x, back.board_z + 2.8 mm - back.split_z], corner: 3 mm) }
+  port = cut(port_plan, depth: back.wall + 1 mm)
+
+  // The name, two layers deep.
+  sketch name_plan on lid.top { outline = text("jar", height: 5 mm, font: bold, at: [0, -19 mm], align: center) }
+  name = cut(name_plan, depth: 0.4 mm)
+
+  frame rim = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame button_axis = place(origin: [back.btn_x, back.btn_y, ceil], z: [0, 0, 1])
+  frame antenna_seat = place(origin: [-back.hx, 0, ceil - 8.85 mm], z: [1, 0, 0], x: [0, 0, 1])
+  frame print_bed = place(lid.top, at: [0, 0])
+}

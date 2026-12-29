@@ -39,6 +39,8 @@ python fake_device.py --url http://localhost:8080 --token YOUR-TOKEN
 
 ## 2. Wiring (breadboard)
 
+For the wearable version, with the battery and the printed case, see [hardware/README.md](../hardware/README.md).
+
 | Part | Connect |
 |---|---|
 | Push button | D1 (GPIO2) ↔ GND. Internal pull-up, no resistor needed |

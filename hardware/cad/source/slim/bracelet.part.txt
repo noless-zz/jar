@@ -1,0 +1,30 @@
+partdown 3
+part "Bracelet mount" {
+  use base = part("slide.part")
+  material "PETG"
+  color "#d9822b"
+  made by print(walls: 4, infill: 50)
+  or made by print(process: "SLS"), material "PA12"
+
+  param strap_w = 20 mm in 16..24 mm "Strap width"
+  param strap_t = 2.4 mm in 1.5..4 mm "Room for the strap"
+  param bar = 4 mm in 3..6 mm "Width of the bar the strap goes over"
+  slide = import("slide.part")
+  let x0 = base.ox + base.out
+  let x1 = x0 + strap_t
+  let x2 = x1 + bar
+  let wing_h = 4 mm
+  // Flat wings, so the layers run along the bars that take the strap's pull.
+  sketch wing_plan on xy(base.low_z) {
+    wing = rect(x2 - x0 + 1 mm, strap_w + 22 mm, center: [(x0 - 1 mm + x2) / 2, 0], corner: [0, 4 mm, 4 mm, 0])
+    outline = wing + mirror(wing, across: y)
+  }
+  wings = extrude(wing_plan, wing_h)
+  sketch strap_plan on xy(base.low_z + wing_h) {
+    gap = rect(strap_t, strap_w + 1.5 mm, center: [(x0 + x1) / 2, 0], corner: 0.8 mm)
+    outline = gap + mirror(gap, across: y)
+  }
+  strap_gaps = cut(strap_plan, depth: wing_h + 1 mm)
+  frame print_bed = place(origin: [0, 0, base.low_z], z: [0, 0, -1])
+  frame slide_seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}
